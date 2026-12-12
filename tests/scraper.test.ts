@@ -190,13 +190,24 @@ describe("scrapeReferences", () => {
 
 	it("absorbs a trailing comma-space into a NaN verse lookup (historic quirk)", () => {
 		// The first match absorbs the trailing ", " and the leftover space becomes
-		// a garbage verse that parseInt turns into NaN. NaN verses are never rendered
-		// and never persist (a named property on an array is dropped by JSON), so the
-		// written index is unaffected.
+		// a garbage verse that parseInt turns into NaN. NaN verses are never indexed
+		// (the addRef guard drops NaN chapter/verse refs), never rendered, and never
+		// persist (a named property on an array is dropped by JSON), so the written
+		// index is unaffected
 		expect(scrapeReferences("Gen 1:1, Gen 2:2", ":")).toEqual([
 			ref("Genesis", 1, 1),
 			ref("Genesis", 1, NaN),
 			ref("Genesis", 2, 2),
+		]);
+	});
+
+	it("absorbs an empty chapter into a NaN chapter lookup (historic quirk)", () => {
+		// The "; :3" continuation has no chapter before the delimiter, so
+		// parseInt("") yields NaN. The addRef guard drops it, so it never
+		// reaches the index map
+		expect(scrapeReferences("Gen 1:2; :3", ":")).toEqual([
+			ref("Genesis", 1, 2),
+			ref("Genesis", NaN, 3),
 		]);
 	});
 

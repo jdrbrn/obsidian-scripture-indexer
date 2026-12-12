@@ -36,6 +36,19 @@ describe("addRef", () => {
 		expect(indexMap[64]?.[16]?.[0]).toEqual(["notes/jude.md"]);
 		expect(indexMap[0]?.[0]?.[0]).toEqual(["notes/genesis.md"]);
 	});
+
+	it("drops refs with a NaN chapter or verse", () => {
+		// The parser can emit NaN refs when a match absorbs garbage; a NaN
+		// index would become a named property invisible to the renderer and
+		// to removeReferences, so the index layer refuses them outright
+		const indexMap: ScriptureIndexMap = [];
+		addRef(indexMap, "Genesis", 1, NaN, "notes/a.md");
+		addRef(indexMap, "Genesis", NaN, 3, "notes/b.md");
+		expect(indexMap).toHaveLength(0);
+		// Valid refs still land normally afterwards
+		addRef(indexMap, "Genesis", 1, 2, "notes/c.md");
+		expect(indexMap[0]?.[1]?.[2]).toEqual(["notes/c.md"]);
+	});
 });
 
 describe("removeReferences", () => {

@@ -73,6 +73,9 @@ tests/
      truncated instead of being parsed as a chapter continuation of the first
      book (the original fabricated a bogus chapter ref there, and the swallow
      could hide the real second ref).
+- The index layer guards its input: `addRef` drops refs with a NaN chapter or
+  verse (the parser can emit them when a match absorbs garbage), pinned in
+  `tests/index.test.ts`.
 - When changing scraper behavior: update the curated corpus, the fuzz
   generator's safety invariants (units are well-formed `key + space + fragment`;
   separators never start with a bare space), and the intentional-changes block.

@@ -7,6 +7,16 @@ export type ScriptureIndexMap = Array<Array<Array<Array<string>>>>;
 
 // Add a reference to a book/chapter/verse in the index
 export function addRef(indexMap: ScriptureIndexMap, book: string, chapter: number, verse: number, refPath: string): void {
+	// The parser can emit NaN chapter/verse refs when a match absorbs garbage
+	// (e.g. the trailing ", " of "Gen 1:1, Gen 2:2" becomes a NaN verse). A
+	// NaN index becomes a named property on the array: invisible to the
+	// renderer's length-based iteration (so it is never written to the index
+	// file) and to removeReferences (so it lingers in memory, never cleaned).
+	// addRef is the only way refs enter the index, so drop such refs here
+	if (!Number.isFinite(chapter) || !Number.isFinite(verse)) {
+		return;
+	}
+
 	const bookArrayIndex = BookOrder.findIndex((name) => name === book);
 
 	// Check if index for the book exists, if not make it
