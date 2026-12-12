@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { scrapeReferences, type ScrapedReference } from "../src/scraper";
+
+const ref = (book: string, chapter: number, verse: number): ScrapedReference => ({ book, chapter, verse });
+
+describe("scrapeReferences", () => {
+	it("finds a basic book chapter:verse reference", () => {
+		expect(scrapeReferences("Gen 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+	});
+
+	it("finds references by full book name", () => {
+		expect(scrapeReferences("Genesis 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+	});
+
+	it("is case insensitive", () => {
+		expect(scrapeReferences("gen 3:16\nGEN 4:2", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 4, 2),
+		]);
+	});
+
+	it("handles the README example with ranges, lists, and chapter continuations", () => {
+		expect(scrapeReferences("Gen 1:1,2,3-5; 2:1; Ex 1:1", ":")).toEqual([
+			ref("Genesis", 1, 1),
+			ref("Genesis", 1, 2),
+			ref("Genesis", 1, 3),
+			ref("Genesis", 1, 4),
+			ref("Genesis", 1, 5),
+			ref("Genesis", 2, 1),
+			ref("Exodus", 1, 1),
+		]);
+	});
+
+	it("finds chapter-only references", () => {
+		expect(scrapeReferences("Gen 3", ":")).toEqual([ref("Genesis", 3, 0)]);
+	});
+
+	it("expands verse intervals", () => {
+		expect(scrapeReferences("Gen 3:16-20", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 3, 17),
+			ref("Genesis", 3, 18),
+			ref("Genesis", 3, 19),
+			ref("Genesis", 3, 20),
+		]);
+	});
+
+	it("strips a/b verse suffixes with parseInt", () => {
+		expect(scrapeReferences("Gen 3:25a", ":")).toEqual([ref("Genesis", 3, 25)]);
+		expect(scrapeReferences("Gen 3:25a-30b", ":")).toEqual([
+			ref("Genesis", 3, 25),
+			ref("Genesis", 3, 26),
+			ref("Genesis", 3, 27),
+			ref("Genesis", 3, 28),
+			ref("Genesis", 3, 29),
+			ref("Genesis", 3, 30),
+		]);
+	});
+
+	it("treats Jude verses as chapters", () => {
+		expect(scrapeReferences("Jude 16", ":")).toEqual([ref("Jude", 16, 0)]);
+		// Jude written as chapter:verse still parses as chapter 1 verse 16 (historic behavior)
+		expect(scrapeReferences("Jude 1:16", ":")).toEqual([ref("Jude", 1, 16)]);
+	});
+
+	it("expands chapter intervals after a semicolon continuation", () => {
+		expect(scrapeReferences("Gen 3:16; 4-6", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 4, 0),
+			ref("Genesis", 5, 0),
+			ref("Genesis", 6, 0),
+		]);
+	});
+
+	it("handles a rogue trailing hyphen in a continuation", () => {
+		expect(scrapeReferences("Gen 3:16; 4-", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 4, 0),
+		]);
+	});
+
+	it("does not match a key inside a word (lookbehind word rule)", () => {
+		// "Re" (Revelation) must not match inside "Before 3:16"
+		expect(scrapeReferences("Before 3:16", ":")).toEqual([]);
+		// "Gen" must not match inside "xGen 3:16"
+		expect(scrapeReferences("xGen 3:16", ":")).toEqual([]);
+	});
+
+	it("does not match a key preceded by a digit and space (lookbehind digit-space rule)", () => {
+		// "John" must not match inside "1 John 3:16" - only the "1 John" key may match
+		expect(scrapeReferences("1 John 3:16", ":")).toEqual([ref("1 John", 3, 16)]);
+		expect(scrapeReferences("2 Gen 3:4", ":")).toEqual([]);
+	});
+
+	it("matches both the numbered and unnumbered form when they are separate references", () => {
+		// "John" is inserted into the name table before "1 John", so it is scraped first
+		expect(scrapeReferences("1 John 3:16 and John 3:16", ":")).toEqual([
+			ref("John", 3, 16),
+			ref("1 John", 3, 16),
+		]);
+	});
+
+	it("supports the # delimiter", () => {
+		expect(scrapeReferences("Gen 3#16", "#")).toEqual([ref("Genesis", 3, 16)]);
+		expect(scrapeReferences("Gen 3#16-20", "#")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 3, 17),
+			ref("Genesis", 3, 18),
+			ref("Genesis", 3, 19),
+			ref("Genesis", 3, 20),
+		]);
+	});
+
+	it("supports the . delimiter", () => {
+		expect(scrapeReferences("Gen 3.16", ".")).toEqual([ref("Genesis", 3, 16)]);
+	});
+
+	it("finds consecutive references separated by semicolon and space", () => {
+		expect(scrapeReferences("Gen 1:1; Gen 2:2", ":")).toEqual([
+			ref("Genesis", 1, 1),
+			ref("Genesis", 2, 2),
+		]);
+	});
+
+	it("absorbs a trailing comma-space into a NaN verse lookup (historic quirk)", () => {
+		// The first match absorbs the trailing ", " and the leftover space becomes
+		// a garbage verse that parseInt turns into NaN. NaN verses are never rendered
+		// and never persist (a named property on an array is dropped by JSON), so the
+		// written index is unaffected.
+		expect(scrapeReferences("Gen 1:1, Gen 2:2", ":")).toEqual([
+			ref("Genesis", 1, 1),
+			ref("Genesis", 1, NaN),
+			ref("Genesis", 2, 2),
+		]);
+	});
+
+	it("finds references on separate lines", () => {
+		expect(scrapeReferences("Gen 3:16\nJohn 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("John", 3, 16),
+		]);
+	});
+
+	it("finds references to multiple books in one note", () => {
+		expect(scrapeReferences("Gen 3:16\nJohn 3:16\nRev 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("John", 3, 16),
+			ref("Revelation", 3, 16),
+		]);
+	});
+
+	it("skips a reference preceded by a verse number and space (historic digit-space rule)", () => {
+		// The digit+space rule also fires on "…16 John …", skipping the second reference;
+		// only the "1 John" key may match a numbered book name
+		expect(scrapeReferences("Gen 3:16 John 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+	});
+
+	it("ignores text with a trailing space absorbed into the match", () => {
+		expect(scrapeReferences("Rev 3:16 ", ":")).toEqual([ref("Revelation", 3, 16)]);
+	});
+
+	it("returns nothing for empty or reference-free text", () => {
+		expect(scrapeReferences("", ":")).toEqual([]);
+		expect(scrapeReferences("Just some notes about Genesis but no refs here", ":")).toEqual([]);
+	});
+
+	// Pinned historic behaviors of the reference pattern:
+	it("does not match a second reference glued directly to the first", () => {
+		// "Gen 2:2" is preceded by the word character "1" of the first match
+		expect(scrapeReferences("Gen 1:1Gen 2:2", ":")).toEqual([ref("Genesis", 1, 1)]);
+	});
+
+	it("drops an a/b suffix that directly follows a chapter-only number", () => {
+		// The pattern only absorbs a/b letters inside verse groups, so "Gen 25a" matches "Gen 25"
+		expect(scrapeReferences("Gen 25a", ":")).toEqual([ref("Genesis", 25, 0)]);
+	});
+});
