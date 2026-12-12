@@ -188,6 +188,31 @@ describe("scrapeReferences", () => {
 		]);
 	});
 
+	it("supports a semicolon without the trailing space", () => {
+		// The space after the separating semicolon is optional: "Gen 3:16;2:5"
+		// is the same grammar as "Gen 3:16; 2:5"
+		expect(scrapeReferences("Gen 3:16;2:5", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 2, 5),
+		]);
+		// A chapter-only continuation works without the space too
+		expect(scrapeReferences("Gen 3:16;2", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 2, 0),
+		]);
+		// Multiple continuations, none with a space
+		expect(scrapeReferences("Gen 1:1;2:2;3:3", ":")).toEqual([
+			ref("Genesis", 1, 1),
+			ref("Genesis", 2, 2),
+			ref("Genesis", 3, 3),
+		]);
+		// A following book reference needs no space after the semicolon either
+		expect(scrapeReferences("Gen 3:16;Ex 1:1", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Exodus", 1, 1),
+		]);
+	});
+
 	it("absorbs a trailing comma-space into a NaN verse lookup (historic quirk)", () => {
 		// The first match absorbs the trailing ", " and the leftover space becomes
 		// a garbage verse that parseInt turns into NaN. NaN verses are never indexed
@@ -281,6 +306,24 @@ describe("numbered-book tail truncation", () => {
 		]);
 		// Glued full-name forms truncate too (1John is a real key now)
 		expect(scrapeReferences("Gen 3:16; 1John 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("1 John", 3, 16),
+		]);
+	});
+
+	it("truncates when the swallowed book number follows a bare semicolon", () => {
+		// Same as the "; " cases above, but without the space after the
+		// semicolon: a spaced book name ("2 Samuel") and a glued one
+		// ("2Samuel") both truncate their swallowed digit
+		expect(scrapeReferences("Gen 3:16;2 Samuel 4:2", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("2 Samuel", 4, 2),
+		]);
+		expect(scrapeReferences("Gen 3:16;2Samuel 4:2", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("2 Samuel", 4, 2),
+		]);
+		expect(scrapeReferences("Gen 3:16;1John 3:16", ":")).toEqual([
 			ref("Genesis", 3, 16),
 			ref("1 John", 3, 16),
 		]);

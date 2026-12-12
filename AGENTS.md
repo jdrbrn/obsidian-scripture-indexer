@@ -64,15 +64,17 @@ tests/
   copy of the original lookbehind-based implementation) over a curated corpus
   and seeded fuzz strings. `legacy-scraper.ts` must stay verbatim — do not
   "fix" it.
-- Two intentional behavior changes exist vs. the original implementation and
+- Three intentional behavior changes exist vs. the original implementation and
   are pinned in dedicated tests, not in the equivalence corpus:
   1. Book keys are regex-escaped (dotted keys like `Gen.` match literally,
      not as wildcards).
-  2. A match tail that swallowed the book number of a following "; "-separated
-     numbered-book reference (e.g. the `; 2 ` of `Gen 3:16; 2 Samuel 4:2`) is
-     truncated instead of being parsed as a chapter continuation of the first
-     book (the original fabricated a bogus chapter ref there, and the swallow
-     could hide the real second ref).
+  2. A match tail that swallowed the book number of a following semicolon-
+     separated numbered-book reference (e.g. the `; 2 ` of
+     `Gen 3:16; 2 Samuel 4:2`) is truncated instead of being parsed as a
+     chapter continuation of the first book (the original fabricated a bogus
+     chapter ref there, and the swallow could hide the real second ref).
+  3. The space after a separating semicolon is optional: `Gen 3:16;2:5`
+     parses the continuation (the original required `"; "` and dropped it).
 - The index layer guards its input: `addRef` drops refs with a NaN chapter or
   verse (the parser can emit them when a match absorbs garbage), pinned in
   `tests/index.test.ts`.

@@ -39,8 +39,9 @@ export function buildReferenceRegex(key: string, delimiter: string): RegExp {
 //
 // The digit+space rule rejects ANY digit+space prefix, exactly like the
 // original: a reference preceded by a verse-number tail ("Gen 3:16 John 3:16")
-// is not matched, because references are only separated by "; " or a line
-// break in the supported grammar, never by a bare space.
+// is not matched, because references are only separated by a semicolon (the
+// space after it is optional) or a line break in the supported grammar, never
+// by a bare space.
 //
 // Known limitation (deliberately deferred - revisit later): a numbered-book
 // key can grab the digit of the previous reference's number when references
@@ -69,24 +70,21 @@ const lowercaseBookKeys = new Set<string>(
 );
 
 // The greedy match tail can swallow the book number of the NEXT reference when
-// the references are separated only by "; " (e.g. the "; 2 " tail of
+// the references are separated only by a semicolon (e.g. the "; 2 " tail of
 // "Gen 3:16; 2 Samuel 4:2"): the tail absorbs ";", spaces, and digits, but
 // stops at the first letter of the book name. The swallowed digit is not a
 // chapter continuation of this book - it starts the next numbered book name
 // ("2 Samuel"). Detect that case and return the match truncated to just
-// before the swallowed "; <digit>" segment, so the parser does not fabricate
+// before the swallowed "<;> <digit>" segment, so the parser does not fabricate
 // a chapter reference from it. The next reference is found by its own key's
 // independent scan. Returns the match unchanged when nothing was swallowed.
 function truncateSwallowedBookNumber(contents: string, match: string, matchEnd: number): string {
-	// The swallowed continuation is the last "; "-separated segment of the
-	// match: only a bare digit (plus absorbed surrounding whitespace) can be a
-	// swallowed book number
-	const separatorIndex = match.lastIndexOf("; ");
-	if (separatorIndex === -1) {
-		return match;
-	}
-	const segment = match.slice(separatorIndex + 2);
-	if (!/^\s*\d+\s*$/.test(segment)) {
+	// The swallowed continuation is the last semicolon-separated segment of the
+	// match: a semicolon (optionally followed by whitespace), a bare digit, and
+	// optional trailing whitespace, then the end of the match. The space after
+	// the semicolon is optional - "Gen 3:16;2 Samuel 4:2" truncates too
+	const swallowed = /;\s*(\d+)(\s*)$/.exec(match);
+	if (swallowed == null) {
 		return match;
 	}
 	// The text right after the match is the rest of the next book name
@@ -94,16 +92,15 @@ function truncateSwallowedBookNumber(contents: string, match: string, matchEnd: 
 	if (restWord == null) {
 		return match;
 	}
-	const digit = segment.trim();
-	// The source layout decides which book-key form can follow the digit: a
-	// segment ending in a space means "<digit> <Name>" ("2 Samuel"), a segment
-	// ending in the digit means the name is glued to it ("<digit><Name>",
+	const digit = swallowed[1] ?? "";
+	// The source layout decides which book-key form can follow the digit:
+	// trailing whitespace after the digit means "<digit> <Name>" ("2 Samuel"),
+	// no trailing whitespace means the name is glued to it ("<digit><Name>",
 	// e.g. "1Th"). Checking only the real layout avoids truncating on a form
-	// that is not actually in the source (glued "1John" must not truncate on
-	// the spaced key "1 John")
-	const candidate = (segment.endsWith(" ") ? digit + " " + restWord : digit + restWord).toLowerCase();
+	// that is not actually in the source
+	const candidate = (swallowed[2] !== "" ? digit + " " + restWord : digit + restWord).toLowerCase();
 	if (lowercaseBookKeys.has(candidate)) {
-		return match.slice(0, separatorIndex);
+		return match.slice(0, swallowed.index);
 	}
 	return match;
 }
@@ -150,9 +147,11 @@ function collectReferencesFromMatch(
 	book: string,
 	delimiter: string,
 ): void {
-	// Get rid of book (abbreviation) + then split with "; " to get separate Chapter/Verse references
-	// Also gets rid of any trailing "; " if in a list w/ different book references in source text
-	const chapterVerseLookups = match.slice(key.length + 1).split("; ");
+	// Get rid of book (abbreviation) + then split with ";" to get separate
+	// Chapter/Verse references. The space after the semicolon is optional:
+	// "Gen 3:16;2:5" works like "Gen 3:16; 2:5". Also gets rid of any trailing
+	// ";" if in a list w/ different book references in source text
+	const chapterVerseLookups = match.slice(key.length + 1).split(/;\s*/);
 	for (const lookup of chapterVerseLookups) {
 		// If no actual lookup then skip
 		if (lookup === "") { continue; }
