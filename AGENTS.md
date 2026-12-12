@@ -45,7 +45,6 @@ src/
   renderer.ts   # Renders the index map to markdown (pure)
 tests/
   *.test.ts     # Vitest suites
-  legacy-scraper.ts  # Verbatim copy of the original pre-fix scraper (equivalence reference)
 ```
 
 - **Pure modules (`books`, `scraper`, `index`, `renderer`) must never import
@@ -59,13 +58,14 @@ tests/
 - Framework: **Vitest** (`npm test`, config in `vitest.config.ts`).
 - **Synthetic fixtures only.** Never read or copy real notes from a vault —
   all test strings must be invented.
-- The scraper has an **equivalence suite** (`tests/scraper.equivalence.test.ts`)
-  that compares `scrapeReferences` against `tests/legacy-scraper.ts` (a verbatim
-  copy of the original lookbehind-based implementation) over a curated corpus
-  and seeded fuzz strings. `legacy-scraper.ts` must stay verbatim — do not
-  "fix" it.
+- Scraper behavior is pinned by unit tests in `tests/scraper.test.ts`. A
+  former equivalence suite compared against a verbatim copy of the original
+  lookbehind implementation; it was removed once its valuable cases were
+  audited and ported to unit tests — the durable regression net is
+  comprehensive unit tests pinning desired behavior, not matching the
+  original bugs.
 - Three intentional behavior changes exist vs. the original implementation and
-  are pinned in dedicated tests, not in the equivalence corpus:
+  are pinned there:
   1. Book keys are regex-escaped (dotted keys like `Gen.` match literally,
      not as wildcards).
   2. A match tail that swallowed the book number of a following semicolon-
@@ -78,9 +78,9 @@ tests/
 - The index layer guards its input: `addRef` drops refs with a NaN chapter or
   verse (the parser can emit them when a match absorbs garbage), pinned in
   `tests/index.test.ts`.
-- When changing scraper behavior: update the curated corpus, the fuzz
-  generator's safety invariants (units are well-formed `key + space + fragment`;
-  separators never start with a bare space), and the intentional-changes block.
+- When changing scraper behavior: pin every edge case with an explicit
+  expectation in `tests/scraper.test.ts` — new keys, delimiters, guards, and
+  quirks each get their own case.
 
 ## Coding conventions (template standards)
 
@@ -199,8 +199,8 @@ particular:
 - Provide defaults and validation in settings.
 - Write idempotent code paths so reload/unload doesn't leak listeners or
   intervals; use `this.register*` helpers for everything that needs cleanup.
-- Keep the equivalence suite honest: new behavior changes get pinned tests,
-  and the legacy harness stays verbatim.
+- Pin behavior changes with unit tests: every new edge case gets an explicit
+  expectation in `tests/scraper.test.ts`.
 - Use synthetic test data only.
 
 **Don't**
