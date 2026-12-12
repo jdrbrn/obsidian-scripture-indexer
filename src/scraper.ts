@@ -25,10 +25,11 @@ export function escapeRegExp(literal: string): string {
 // on iOS/Safari versions before 16.4, so that check now happens in JavaScript
 // (see passesStartGuard).
 export function buildReferenceRegex(key: string, delimiter: string): RegExp {
-	// The delimiter is user-configurable, so it is escaped before being embedded
-	// in the character class. Book keys come from the fixed BibleBooksNameTable
-	// and are embedded as-is to preserve the historical matching behavior exactly.
-	return new RegExp(key + " \\d+([" + escapeRegExp(delimiter) + ",]\\d+[-\\d, ;ab]*)*", "gi");
+	// Both the book key and the delimiter are escaped before being embedded in
+	// the regex. Several keys end in "." (e.g. "Gen."), and embedding them raw
+	// made that dot a regex wildcard, so "GenX 3:16" used to match via the
+	// "Gen." key. Escaping makes every key match literally.
+	return new RegExp(escapeRegExp(key) + " \\d+([" + escapeRegExp(delimiter) + ",]\\d+[-\\d, ;ab]*)*", "gi");
 }
 
 // Reject a match preceded by a word character (e.g. the "Re" inside

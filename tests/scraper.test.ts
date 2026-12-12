@@ -137,6 +137,19 @@ describe("scrapeReferences", () => {
 		expect(scrapeReferences("Gen 3.16", ".")).toEqual([ref("Genesis", 3, 16)]);
 	});
 
+	it("matches dotted book keys literally", () => {
+		expect(scrapeReferences("Gen. 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+		expect(scrapeReferences("Rev. 3:16", ":")).toEqual([ref("Revelation", 3, 16)]);
+		expect(scrapeReferences("1 Sam. 3:16", ":")).toEqual([ref("1 Samuel", 3, 16)]);
+	});
+
+	it("does not match dotted book keys as wildcards", () => {
+		// Historically the dot in keys like "Gen." was a regex wildcard, so
+		// "GenX 3:16" matched via the "Gen." key. Keys are escaped now.
+		expect(scrapeReferences("GenX 3:16", ":")).toEqual([]);
+		expect(scrapeReferences("Gen, 3:16", ":")).toEqual([]);
+	});
+
 	it("finds consecutive references separated by semicolon and space", () => {
 		expect(scrapeReferences("Gen 1:1; Gen 2:2", ":")).toEqual([
 			ref("Genesis", 1, 1),

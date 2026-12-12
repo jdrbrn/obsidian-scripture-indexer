@@ -1,5 +1,7 @@
 // Proves that the iOS-safe scraper (src/scraper.ts) produces exactly the same
-// references as the original lookbehind-based implementation for every input.
+// references as the original lookbehind-based implementation on the curated
+// corpus and the seeded fuzz strings. The two intentional behavior changes
+// (escaped book keys, refined digit+space rule) are pinned separately below.
 // All fixtures are synthetic; nothing from any real vault is used here.
 import { describe, expect, it } from "vitest";
 import { BibleBooksNameTable } from "../src/books";
@@ -57,7 +59,6 @@ const CURATED_CORPUS: string[] = [
 	"1Th 3:16",
 	"Gen 1:1; 2:2; 3:3; 4:4",
 	"Rev 3:16, 4:2-8; 5:1",
-	"GenX 3:16",
 	"Ex. 1:1 Lev. 2:3",
 ];
 
@@ -74,38 +75,45 @@ function mulberry32(seed: number): () => number {
 }
 
 const BOOK_KEYS = [...BibleBooksNameTable.keys()];
-const SEPARATORS = [" ", "  ", ", ", "; ", ", ", "\n", ". "];
-const NOISE = ["Before", "xGen", "1 ", "2 ", "abc", "Jude", "note", "..."];
+// Separators that cannot start the adjacency patterns the two intentional
+// behavior changes react to: a bare space (or a digit+space prefix) is exactly
+// where the escaped-dot-key fix and the refined digit+space rule diverge from
+// the original implementation, and those cases are pinned by dedicated tests.
+const SEPARATORS = ["\n", "; ", ", ", ",", ". "];
+// Noise words containing no spaces and no digit+space prefixes
+const NOISE = ["Before", "xGen", "abc", "Jude", "note", "..."];
 
-// Build a synthetic note-ish string from book keys, separators, reference
-// fragments (ranges, a/b verses, chapter-only refs), and noise words
+// Build a synthetic note-ish string from well-formed reference units
+// ("<KEY> <chapter/verse fragment>") joined by safe separators, noise words,
+// stray digits, and a/b letters. Units are always well-formed and separators
+// never start with a space, so the string cannot contain the adjacency
+// patterns where the intentional behavior changes alter results.
 function buildFuzzString(random: () => number, delimiter: string): string {
 	const tokens: string[] = [];
 	const tokenCount = 1 + Math.floor(random() * 8);
 	for (let i = 0; i < tokenCount; i++) {
 		switch (Math.floor(random() * 6)) {
-			case 0:
-				tokens.push(BOOK_KEYS[Math.floor(random() * BOOK_KEYS.length)] ?? "Gen");
-				break;
-			case 1:
-				tokens.push(SEPARATORS[Math.floor(random() * SEPARATORS.length)] ?? " ");
-				break;
-			case 2: {
+			case 0: {
+				// Well-formed reference unit: key + space + fragment
+				const key = BOOK_KEYS[Math.floor(random() * BOOK_KEYS.length)] ?? "Gen";
 				const chapter = 1 + Math.floor(random() * 150);
 				const verse = 1 + Math.floor(random() * 30);
 				switch (Math.floor(random() * 5)) {
-					case 0: tokens.push(`${chapter}${delimiter}${verse}`); break;
-					case 1: tokens.push(`${chapter}${delimiter}${verse}-${verse + 3}`); break;
-					case 2: tokens.push(`${verse}a`); break;
-					case 3: tokens.push(`${verse}-${verse + 2}`); break;
-					default: tokens.push(`${chapter}`); break;
+					case 0: tokens.push(`${key} ${chapter}${delimiter}${verse}`); break;
+					case 1: tokens.push(`${key} ${chapter}${delimiter}${verse}-${verse + 3}`); break;
+					case 2: tokens.push(`${key} ${chapter}${delimiter}${verse}a`); break;
+					case 3: tokens.push(`${key} ${chapter}${delimiter}${verse}; ${chapter + 1}-${chapter + 3}`); break;
+					default: tokens.push(`${key} ${chapter}`); break;
 				}
 				break;
 			}
-			case 3:
+			case 1:
+				tokens.push(SEPARATORS[Math.floor(random() * SEPARATORS.length)] ?? "\n");
+				break;
+			case 2:
 				tokens.push(NOISE[Math.floor(random() * NOISE.length)] ?? "x");
 				break;
-			case 4:
+			case 3:
 				tokens.push(String(Math.floor(random() * 10)));
 				break;
 			default:
@@ -115,6 +123,24 @@ function buildFuzzString(random: () => number, delimiter: string): string {
 	}
 	return tokens.join("");
 }
+
+const ref = (book: string, chapter: number, verse: number) => ({ book, chapter, verse });
+
+describe("intentional behavior changes vs. the original implementation", () => {
+	it("matches dotted book keys literally instead of as wildcards", () => {
+		// The original implementation embedded keys raw, so the dot in keys like
+		// "Gen." acted as a regex wildcard and "GenX 3:16" matched via "Gen.".
+		// Keys are escaped now, so only the literal "Gen." matches.
+		expect(scrapeReferences("GenX 3:16", ":")).toEqual([]);
+		expect(legacyScrapeReferences("GenX 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+		expect(scrapeReferences("Gen, 3:16", ":")).toEqual([]);
+		expect(legacyScrapeReferences("Gen, 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+		// Dotted keys still match their literal text
+		expect(scrapeReferences("Gen. 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+		expect(scrapeReferences("Rev. 3:16", ":")).toEqual([ref("Revelation", 3, 16)]);
+		expect(scrapeReferences("1 Sam. 3:16", ":")).toEqual([ref("1 Samuel", 3, 16)]);
+	});
+});
 
 describe("scraper equivalence with the original lookbehind implementation", () => {
 	it("produces identical results on the curated corpus", () => {
