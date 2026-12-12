@@ -1,0 +1,221 @@
+# Scripture Indexer — agent guide
+
+Obsidian community plugin that scans notes for Bible references (e.g. `Gen 3:16`,
+`Jude 16`, `Gen 1:1,2,3-5; 2:1`) and maintains a generated index file mapping
+chapters/verses to the notes that reference them. Standards follow the official
+Obsidian plugin template (https://github.com/obsidianmd/obsidian-sample-plugin);
+repo-specific facts are noted where they differ.
+
+## Project overview
+
+- Target: Obsidian Community Plugin (TypeScript → bundled JavaScript).
+- Entry point: `src/main.ts` compiled to `main.js` at the repo root (gitignored)
+  and loaded by Obsidian.
+- Required release artifacts: `main.js`, `manifest.json` (no `styles.css`).
+
+## Environment & tooling
+
+- Node.js: **22+ required** (Vitest 5 needs ≥ 22.12; CI matrix is 22.x/24.x).
+- **Package manager: npm.**
+- **Bundler: esbuild** (`esbuild.config.mjs`); production builds minify.
+- TypeScript 5.8, `"strict": true` plus `noUncheckedIndexedAccess`, target ES2021.
+- Tabs for indentation (see `.editorconfig`), LF line endings, UTF-8.
+
+### Commands
+
+```bash
+npm install        # install dependencies
+npm run dev        # watch-mode build
+npm run build      # type-check (tsc -noEmit) + production bundle
+npm run lint       # eslint (flat config, eslint.config.mts)
+npm test           # vitest run
+```
+
+`npm run build` must pass before committing; `npm test` and `npm run lint`
+should be clean (lint currently carries one known warning about the settings
+tab declarative API — future work, not a blocker).
+
+## Repository layout
+
+```
+src/
+  main.ts       # Plugin lifecycle, queues, settings UI — the ONLY module importing "obsidian"
+  books.ts      # Bible book name/abbreviation table + canon order (pure)
+  scraper.ts    # Reference matching + parsing (pure)
+  index.ts      # ScriptureIndexMap operations: addRef / removeReferences (pure)
+  renderer.ts   # Renders the index map to markdown (pure)
+tests/
+  *.test.ts     # Vitest suites
+  legacy-scraper.ts  # Verbatim copy of the original pre-fix scraper (equivalence reference)
+```
+
+- **Pure modules (`books`, `scraper`, `index`, `renderer`) must never import
+  `obsidian`** — that is what lets them be tested in plain Node.
+- Keep `main.ts` small and focused on lifecycle/queue/UI glue. Split any file
+  that grows past ~200–300 lines.
+- Do not commit build artifacts (`main.js`, `node_modules/` are gitignored).
+
+## Testing
+
+- Framework: **Vitest** (`npm test`, config in `vitest.config.ts`).
+- **Synthetic fixtures only.** Never read or copy real notes from a vault —
+  all test strings must be invented.
+- The scraper has an **equivalence suite** (`tests/scraper.equivalence.test.ts`)
+  that compares `scrapeReferences` against `tests/legacy-scraper.ts` (a verbatim
+  copy of the original lookbehind-based implementation) over a curated corpus
+  and seeded fuzz strings. `legacy-scraper.ts` must stay verbatim — do not
+  "fix" it.
+- Two intentional behavior changes exist vs. the original implementation and
+  are pinned in dedicated tests, not in the equivalence corpus:
+  1. Book keys are regex-escaped (dotted keys like `Gen.` match literally,
+     not as wildcards).
+  2. The digit+space start guard only rejects prefixes that form a real
+     numbered book name from `BibleBooksNameTable` (e.g. `1 John`).
+- When changing scraper behavior: update the curated corpus, the fuzz
+  generator's safety invariants (units are well-formed `key + space + fragment`;
+  separators never start with a bare space), and the intentional-changes block.
+
+## Coding conventions (template standards)
+
+- **Keep `main.ts` minimal**: plugin lifecycle, commands, settings tab, debounce
+  queues. Feature logic lives in the pure modules.
+- **Use clear module boundaries**: each file has a single responsibility.
+- Bundle everything into `main.js` (no unbundled runtime deps). Keep the plugin
+  small; avoid large dependencies; prefer browser-compatible packages.
+- Avoid Node/Electron APIs for mobile compatibility (`isDesktopOnly` is false).
+- Prefer `async/await` over promise chains; handle errors gracefully.
+- **No regex lookbehinds** (`(?<=...)` / `(?<!...)`): unsupported on
+  iOS/Safari < 16.4 and flagged by Obsidian Scorecard *and*
+  `eslint-plugin-obsidianmd` (`obsidianmd/regex-lookbehind`). The scraper uses
+  a JS start guard + manual scan instead — keep it that way.
+- Use `this.register*` helpers (`registerEvent`, `registerDomEvent`,
+  `registerInterval`) so the plugin unloads safely; write idempotent code paths.
+- Any user-facing commands via `this.addCommand(...)` with **stable IDs** —
+  never rename a released command ID. The same applies to the plugin `id` in
+  `manifest.json` (stable API after release).
+
+## Settings & persistence
+
+- Persist settings with `this.loadData()` / `this.saveData()`; provide sensible
+  defaults (`DEFAULT_SETTINGS` in `src/main.ts`).
+- **The persisted key `chapVerseDelimter` is a historical typo on purpose.**
+  Renaming it would break every user's saved settings. Keep the typo; only new
+  keys need correct spelling.
+- Settings UI changes should keep working on `minAppVersion` (currently 1.6.7+);
+  the declarative settings API (`getSettingDefinitions()`) requires 1.13+ and
+  has not been adopted yet.
+
+## Manifest rules (`manifest.json`)
+
+- Must include (non-exhaustive): `id` (matches the folder name
+  `scripture-indexer`), `name`, `version` (SemVer `x.y.z`), `minAppVersion`,
+  `description`, `isDesktopOnly`, `author`.
+- Never change `id` after release.
+- Keep `minAppVersion` accurate when using newer APIs.
+- Canonical requirements: https://github.com/obsidianmd/obsidian-releases/blob/master/.github/workflows/validate-plugin-entry.yml
+
+## Versioning & releases
+
+- Bump via `npm version <x.y.z>` — the `version` script runs `version-bump.mjs`
+  to update `manifest.json` and `versions.json` (and stages them), then tags.
+  `versions.json` maps plugin version → minimum app version.
+- Pushing a tag runs `.github/workflows/release.yml`: `npm ci`, build,
+  provenance attestation, and a **draft** GitHub release attaching `main.js`
+  and `manifest.json`. Review and publish the draft manually.
+- `versions.json` may look stale between releases; it self-corrects on the next
+  `npm version` run.
+- CI (`.github/workflows/ci.yml`) runs lint + build + test on Node 22.x/24.x
+  for pushes and PRs to `master`. Keep it free: built-in `GITHUB_TOKEN`, npm
+  cache, no paid actions or external services.
+
+## Git conventions (repo-specific)
+
+- Branch: `master`. The remote is named **`Remote`** (capital R), not `origin`.
+- No pull requests / CONTRIBUTING.md — changes are committed directly.
+- AI-assisted commits carry a `Assisted-by: <tool>` trailer (e.g.
+  `Assisted-by: OpenCode`, `Assisted-by: Perplexity`). Do **not** use
+  `Co-authored-by:` for AI.
+- The README has an "AI Assistance" section; keep it accurate if AI involvement
+  changes.
+
+## Security, privacy, and compliance
+
+Follow Obsidian's **Developer Policies** and **Plugin Guidelines**. In
+particular:
+
+- Default to local/offline operation — this plugin makes **no network
+  requests** and must not add any without explicit user-facing reason and
+  documentation.
+- No telemetry. The plugin reads vault note contents to index them — that is
+  the feature; never expand scope beyond what indexing needs, and never access
+  files outside the vault.
+- Never execute remote code, fetch and eval scripts, or auto-update plugin
+  code outside normal releases.
+- Respect user privacy: no vault contents, filenames, or personal information
+  leave the device.
+- Avoid deceptive patterns, ads, or spammy notifications.
+
+## UX & copy guidelines (UI text, commands, settings)
+
+- Prefer sentence case for headings, buttons, and titles.
+- Use clear, action-oriented imperatives in step-by-step copy.
+- Use **bold** for literal UI labels; prefer "select" for interactions.
+- Use arrow notation for navigation: **Settings → Community plugins**.
+- Keep in-app strings short, consistent, and free of jargon.
+
+## Performance
+
+- Keep startup light; defer heavy work until needed.
+- Avoid long-running tasks during `onload`.
+- Indexing and index-file writes are debounced (see `saveSettingsDebounce`,
+  `WriteIndexDebounce`, and the index/deref queues in `src/main.ts`) — keep
+  batching file-system-event-driven work rather than writing eagerly.
+
+## Mobile
+
+- Test on iOS and Android where feasible; `isDesktopOnly` is false.
+- No lookbehind regexes (see above) — that is the main mobile constraint here.
+- Avoid large in-memory structures; the index map is the main one — keep it
+  lean.
+
+## Agent do/don't
+
+**Do**
+
+- Add commands with stable IDs (don't rename once released).
+- Provide defaults and validation in settings.
+- Write idempotent code paths so reload/unload doesn't leak listeners or
+  intervals; use `this.register*` helpers for everything that needs cleanup.
+- Keep the equivalence suite honest: new behavior changes get pinned tests,
+  and the legacy harness stays verbatim.
+- Use synthetic test data only.
+
+**Don't**
+
+- Introduce network calls without an obvious user-facing reason and
+  documentation.
+- Ship features that require cloud services without clear disclosure and
+  explicit opt-in.
+- Store or transmit vault contents unless essential and consented.
+- Rename the `chapVerseDelimter` settings key or the plugin `id`.
+- Re-introduce lookbehind regexes.
+
+## Troubleshooting
+
+- Plugin doesn't load after build: ensure `main.js` and `manifest.json` are at
+  the top level of the plugin folder under `<Vault>/.obsidian/plugins/scripture-indexer/`.
+- Build issues: run `npm run build`; `main.js` missing means the bundle step
+  failed (type errors show up first via `tsc -noEmit`).
+- Commands not appearing: verify `addCommand` runs after `onload` and IDs are unique.
+- Settings not persisting: ensure `loadData`/`saveData` are awaited and the UI
+  re-renders after changes.
+- Scorecard/lint lookbehind error: any new `(?<=`/`(?<!` regex will be flagged;
+  use a JS guard instead.
+
+## References
+
+- Obsidian sample plugin: https://github.com/obsidianmd/obsidian-sample-plugin
+- API documentation: https://docs.obsidian.md
+- Developer policies: https://docs.obsidian.md/Developer+policies
+- Plugin guidelines: https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines
+- Style guide: https://help.obsidian.md/style-guide
