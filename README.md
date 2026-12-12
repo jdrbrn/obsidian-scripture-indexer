@@ -28,3 +28,10 @@ Enable automatic indexing - Toggles if index should be automatically updated whe
 Automatic indexing delay - How long to wait after to make sure a file is done being edited before indexing it (3 Seconds by default)
 
 Paths to exclude from indexing - Files and/or folders that should not be automatically indexed
+
+## AI Assistance
+
+Parts of this codebase were written with the help of AI tools. AI is used as a development aid - for drafting, refactoring, research, and debugging - alongside hand-written code and human review.
+
+- The author reviews, tests, and maintains all code, and is responsible for it.
+- Commits materially assisted by AI note it with an `Assisted-by:` trailer in the commit message.
