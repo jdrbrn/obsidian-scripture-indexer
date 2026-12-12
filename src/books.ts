@@ -28,7 +28,18 @@ export const BibleBooksNameTable = new Map([
 	["Philem", "Philemon"], ["Philem.", "Philemon"], ["Phm", "Philemon"], ["Hebrews", "Hebrews"], ["Heb", "Hebrews"], ["Heb.", "Hebrews"], ["James", "James"], ["Jas", "James"],
 	["Jas.", "James"], ["1 Peter", "1 Peter"], ["1 Pet", "1 Peter"], ["1 Pet.", "1 Peter"], ["1Pe", "1 Peter"], ["2 Peter", "2 Peter"], ["2 Pet", "2 Peter"], ["2 Pet.", "2 Peter"],
 	["2Pe", "2 Peter"], ["1 John", "1 John"], ["1Jo", "1 John"], ["2 John", "2 John"], ["2Jo", "2 John"], ["3 John", "3 John"], ["3Jo", "3 John"], ["Jude", "Jude"],
-	["Revelation", "Revelation"], ["Rev", "Revelation"], ["Rev.", "Revelation"], ["Re", "Revelation"]
+	["Revelation", "Revelation"], ["Rev", "Revelation"], ["Rev.", "Revelation"], ["Re", "Revelation"],
+	// Glued (spaceless) forms of the numbered books, so "1Samuel"/"2Sam"/"1John"-style
+	// spellings resolve to the same books as their spaced counterparts. The short
+	// glued abbreviations (1Sa, 1Ki, 1Ch, 1Co, 1Th, 1Ti, 1Pe, 1Jo, ...) already exist.
+	["1Sam", "1 Samuel"], ["1Samuel", "1 Samuel"], ["2Sam", "2 Samuel"], ["2Samuel", "2 Samuel"],
+	["1Kings", "1 Kings"], ["2Kings", "2 Kings"],
+	["1Chron", "1 Chronicles"], ["1Chronicles", "1 Chronicles"], ["2Chron", "2 Chronicles"], ["2Chronicles", "2 Chronicles"],
+	["1Cor", "1 Corinthians"], ["1Corinthians", "1 Corinthians"], ["2Cor", "2 Corinthians"], ["2Corinthians", "2 Corinthians"],
+	["1Thess", "1 Thessalonians"], ["1Thessalonians", "1 Thessalonians"], ["2Thess", "2 Thessalonians"], ["2Thessalonians", "2 Thessalonians"],
+	["1Tim", "1 Timothy"], ["1Timothy", "1 Timothy"], ["2Tim", "2 Timothy"], ["2Timothy", "2 Timothy"],
+	["1Pet", "1 Peter"], ["1Peter", "1 Peter"], ["2Pet", "2 Peter"], ["2Peter", "2 Peter"],
+	["1John", "1 John"], ["2John", "2 John"], ["3John", "3 John"]
 ]);
 
 export const BookOrder = ["Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth", "1 Samuel", "2 Samuel", "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles",

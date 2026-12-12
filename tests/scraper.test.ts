@@ -148,6 +148,31 @@ describe("scrapeReferences", () => {
 		expect(scrapeReferences("1 Sam. 3:16", ":")).toEqual([ref("1 Samuel", 3, 16)]);
 	});
 
+	it("finds glued (spaceless) numbered-book forms", () => {
+		// The book number may be glued to the name ("1Samuel", "2Sam", "1John");
+		// every numbered book resolves its glued forms, and the exact-array
+		// expectation also proves no bare key leaks a second ref out of them
+		const gluedForms: Array<[string, string]> = [
+			["1Sam", "1 Samuel"], ["1Samuel", "1 Samuel"],
+			["2Sam", "2 Samuel"], ["2Samuel", "2 Samuel"],
+			["1Kings", "1 Kings"], ["2Kings", "2 Kings"],
+			["1Chron", "1 Chronicles"], ["1Chronicles", "1 Chronicles"],
+			["2Chron", "2 Chronicles"], ["2Chronicles", "2 Chronicles"],
+			["1Cor", "1 Corinthians"], ["1Corinthians", "1 Corinthians"],
+			["2Cor", "2 Corinthians"], ["2Corinthians", "2 Corinthians"],
+			["1Thess", "1 Thessalonians"], ["1Thessalonians", "1 Thessalonians"],
+			["2Thess", "2 Thessalonians"], ["2Thessalonians", "2 Thessalonians"],
+			["1Tim", "1 Timothy"], ["1Timothy", "1 Timothy"],
+			["2Tim", "2 Timothy"], ["2Timothy", "2 Timothy"],
+			["1Pet", "1 Peter"], ["1Peter", "1 Peter"],
+			["2Pet", "2 Peter"], ["2Peter", "2 Peter"],
+			["1John", "1 John"], ["2John", "2 John"], ["3John", "3 John"],
+		];
+		for (const [key, book] of gluedForms) {
+			expect(scrapeReferences(`${key} 3:16`, ":"), key).toEqual([ref(book, 3, 16)]);
+		}
+	});
+
 	it("does not match dotted book keys as wildcards", () => {
 		// Historically the dot in keys like "Gen." was a regex wildcard, so
 		// "GenX 3:16" matched via the "Gen." key. Keys are escaped now.
