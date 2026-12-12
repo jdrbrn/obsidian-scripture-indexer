@@ -68,8 +68,11 @@ tests/
   are pinned in dedicated tests, not in the equivalence corpus:
   1. Book keys are regex-escaped (dotted keys like `Gen.` match literally,
      not as wildcards).
-  2. The digit+space start guard only rejects prefixes that form a real
-     numbered book name from `BibleBooksNameTable` (e.g. `1 John`).
+  2. A match tail that swallowed the book number of a following "; "-separated
+     numbered-book reference (e.g. the `; 2 ` of `Gen 3:16; 2 Samuel 4:2`) is
+     truncated instead of being parsed as a chapter continuation of the first
+     book (the original fabricated a bogus chapter ref there, and the swallow
+     could hide the real second ref).
 - When changing scraper behavior: update the curated corpus, the fuzz
   generator's safety invariants (units are well-formed `key + space + fragment`;
   separators never start with a bare space), and the intentional-changes block.

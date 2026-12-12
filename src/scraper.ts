@@ -33,18 +33,23 @@ export function buildReferenceRegex(key: string, delimiter: string): RegExp {
 }
 
 // Reject a match preceded by a word character (e.g. the "Re" inside
-// "Before 3:16") or by a digit+space that forms a numbered book name
-// (e.g. the "John" inside "1 John 3:16", which should only match via the
-// "1 John" key). This is the JavaScript replacement for the original
-// lookbehind assertion (?<!(\d )|(\w)).
+// "Before 3:16") or by a digit+space (e.g. the "John" inside "1 John 3:16",
+// which should only match via the "1 John" key). This is the JavaScript
+// replacement for the original lookbehind assertion (?<!(\d )|(\w)).
 //
-// The original digit+space rule rejected ANY match preceded by a digit+space,
-// which also rejected legitimate references such as the "John" in
-// "Gen 3:16 John 3:16" (the "6 " there is the tail of the previous verse
-// number, not a book number). The rule now only rejects when the preceding
-// digit+space+key forms a real numbered book name from BibleBooksNameTable
-// (e.g. "1 John"), which is what the rule was originally meant to prevent.
-function passesStartGuard(contents: string, matchStart: number, key: string): boolean {
+// The digit+space rule rejects ANY digit+space prefix, exactly like the
+// original: a reference preceded by a verse-number tail ("Gen 3:16 John 3:16")
+// is not matched, because references are only separated by "; " or a line
+// break in the supported grammar, never by a bare space.
+//
+// Known limitation (deliberately deferred - revisit later): a numbered-book
+// key can grab the digit of the previous reference's number when references
+// are separated by a bare space - "Gen 1:2 John 3:16" emits a bogus
+// "2 John 3:16". The original lookbehind implementation behaved identically
+// (verified three-way against it). A fix would need extra guard signals
+// (punctuation-glued digits and "<book key> <space>" digits, with a book-key
+// word check so prose like "See 2 John 1:2" still matches).
+function passesStartGuard(contents: string, matchStart: number): boolean {
 	if (matchStart === 0) {
 		return true;
 	}
@@ -52,15 +57,55 @@ function passesStartGuard(contents: string, matchStart: number, key: string): bo
 	if (/\w/.test(previous)) {
 		return false;
 	}
-	if (matchStart >= 2 && previous === " " && /\d/.test(contents[matchStart - 2] ?? "")) {
-		// Only reject when the digit+space+key forms a numbered book name
-		// (e.g. "1 John"); a verse tail like "…16 John …" is not one
-		const numberedForm = contents.slice(matchStart - 2, matchStart) + key;
-		if (BibleBooksNameTable.has(numberedForm)) {
-			return false;
-		}
+	// A digit+space prefix (e.g. the "1 " of "1 John") means the match is the
+	// tail of a numbered book name, not a reference of its own
+	return !(matchStart >= 2 && previous === " " && /\d/.test(contents[matchStart - 2] ?? ""));
+}
+
+// Lowercased copy of the book keys for case-insensitive membership checks
+// (the reference regexes match keys case-insensitively via the "i" flag)
+const lowercaseBookKeys = new Set<string>(
+	[...BibleBooksNameTable.keys()].map((key) => key.toLowerCase()),
+);
+
+// The greedy match tail can swallow the book number of the NEXT reference when
+// the references are separated only by "; " (e.g. the "; 2 " tail of
+// "Gen 3:16; 2 Samuel 4:2"): the tail absorbs ";", spaces, and digits, but
+// stops at the first letter of the book name. The swallowed digit is not a
+// chapter continuation of this book - it starts the next numbered book name
+// ("2 Samuel"). Detect that case and return the match truncated to just
+// before the swallowed "; <digit>" segment, so the parser does not fabricate
+// a chapter reference from it. The next reference is found by its own key's
+// independent scan. Returns the match unchanged when nothing was swallowed.
+function truncateSwallowedBookNumber(contents: string, match: string, matchEnd: number): string {
+	// The swallowed continuation is the last "; "-separated segment of the
+	// match: only a bare digit (plus absorbed surrounding whitespace) can be a
+	// swallowed book number
+	const separatorIndex = match.lastIndexOf("; ");
+	if (separatorIndex === -1) {
+		return match;
 	}
-	return true;
+	const segment = match.slice(separatorIndex + 2);
+	if (!/^\s*\d+\s*$/.test(segment)) {
+		return match;
+	}
+	// The text right after the match is the rest of the next book name
+	const restWord = /^\w+/.exec(contents.slice(matchEnd))?.[0];
+	if (restWord == null) {
+		return match;
+	}
+	const digit = segment.trim();
+	// The source layout decides which book-key form can follow the digit: a
+	// segment ending in a space means "<digit> <Name>" ("2 Samuel"), a segment
+	// ending in the digit means the name is glued to it ("<digit><Name>",
+	// e.g. "1Th"). Checking only the real layout avoids truncating on a form
+	// that is not actually in the source (glued "1John" must not truncate on
+	// the spaced key "1 John")
+	const candidate = (segment.endsWith(" ") ? digit + " " + restWord : digit + restWord).toLowerCase();
+	if (lowercaseBookKeys.has(candidate)) {
+		return match.slice(0, separatorIndex);
+	}
+	return match;
 }
 
 // Scrapes all scripture references out of a note's contents
@@ -79,12 +124,18 @@ export function scrapeReferences(contents: string, delimiter: string): ScrapedRe
 			if (match === null) {
 				break;
 			}
-			if (!passesStartGuard(contents, match.index, key)) {
+			if (!passesStartGuard(contents, match.index)) {
 				position = match.index + 1;
 				continue;
 			}
-			collectReferencesFromMatch(references, match[0], key, book, delimiter);
-			position = match.index + match[0].length;
+			const matchEnd = match.index + match[0].length;
+			const matchText = truncateSwallowedBookNumber(contents, match[0], matchEnd);
+			collectReferencesFromMatch(references, matchText, key, book, delimiter);
+			// Resume after the (possibly truncated) match: text the tail
+			// swallowed may still hold the next reference of this same key
+			// (e.g. consecutive "2 Samuel ..." references), which must stay
+			// scannable
+			position = match.index + matchText.length;
 		}
 	}
 	return references;

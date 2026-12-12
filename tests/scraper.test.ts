@@ -113,10 +113,11 @@ describe("scrapeReferences", () => {
 		expect(scrapeReferences("1 John 3:16", ":")).toEqual([ref("1 John", 3, 16)]);
 	});
 
-	it("matches a key preceded by a digit+space that is not a numbered book name", () => {
-		// "2 Gen" is not a book name, so the "Gen 3:4" reference is valid there;
-		// the original digit+space rule rejected it regardless
-		expect(scrapeReferences("2 Gen 3:4", ":")).toEqual([ref("Genesis", 3, 4)]);
+	it("does not match a key preceded by any digit+space (original rule)", () => {
+		// The start guard rejects ANY digit+space prefix, exactly like the
+		// original implementation: "2 Gen" reads as a verse tail, but the rule
+		// cannot tell that apart from a book number
+		expect(scrapeReferences("2 Gen 3:4", ":")).toEqual([]);
 	});
 
 	it("matches both the numbered and unnumbered form when they are separate references", () => {
@@ -214,13 +215,12 @@ describe("scrapeReferences", () => {
 		]);
 	});
 
-	it("finds both references when separated by a space after a verse number", () => {
-		// The "6 " tail of "Gen 3:16" no longer rejects the "John" reference; only
-		// digit+space prefixes that form numbered book names ("1 John") reject
-		expect(scrapeReferences("Gen 3:16 John 3:16", ":")).toEqual([
-			ref("Genesis", 3, 16),
-			ref("John", 3, 16),
-		]);
+	it("does not find a reference preceded by a verse-number tail (original rule)", () => {
+		// The "6 " before "John" is a digit+space prefix, so the start guard
+		// rejects it - identical to the original implementation. Space-
+		// separated references are not part of the supported grammar; refs are
+		// separated by "; " or a line break
+		expect(scrapeReferences("Gen 3:16 John 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
 	});
 
 	it("ignores text with a trailing space absorbed into the match", () => {
@@ -241,5 +241,68 @@ describe("scrapeReferences", () => {
 	it("drops an a/b suffix that directly follows a chapter-only number", () => {
 		// The pattern only absorbs a/b letters inside verse groups, so "Gen 25a" matches "Gen 25"
 		expect(scrapeReferences("Gen 25a", ":")).toEqual([ref("Genesis", 25, 0)]);
+	});
+});
+
+describe("numbered-book tail truncation", () => {
+	it("does not fabricate a chapter ref when the next reference is a numbered book", () => {
+		// The tail of the first match swallows the "; 2 " that starts
+		// "2 Samuel 4:2"; that digit belongs to the next book name, not to
+		// Genesis as a chapter continuation
+		expect(scrapeReferences("Gen 3:16; 2 Samuel 4:2", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("2 Samuel", 4, 2),
+		]);
+	});
+
+	it("truncates for numbered books written dotted or glued", () => {
+		expect(scrapeReferences("Gen 3:16; 1 John 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("1 John", 3, 16),
+		]);
+		expect(scrapeReferences("Gen 3:16; 1 Sam. 2:3", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("1 Samuel", 2, 3),
+		]);
+		expect(scrapeReferences("Gen 3:16; 1Th 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("1 Thessalonians", 3, 16),
+		]);
+		// Glued full-name forms truncate too (1John is a real key now)
+		expect(scrapeReferences("Gen 3:16; 1John 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("1 John", 3, 16),
+		]);
+	});
+
+	it("finds consecutive numbered-book references", () => {
+		expect(scrapeReferences("2 Samuel 3:16; 2 Samuel 4:2", ":")).toEqual([
+			ref("2 Samuel", 3, 16),
+			ref("2 Samuel", 4, 2),
+		]);
+		expect(scrapeReferences("1 John 3:16; 2 John 1:2", ":")).toEqual([
+			ref("1 John", 3, 16),
+			ref("2 John", 1, 2),
+		]);
+	});
+
+	it("keeps a real chapter continuation after a semicolon", () => {
+		// "; 2" at the end of the text is a genuine chapter continuation, not a
+		// swallowed book number - there is no book name after it to truncate on
+		expect(scrapeReferences("Gen 3:16; 2", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 2, 0),
+		]);
+		expect(scrapeReferences("Gen 3:16; 2:5", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 2, 5),
+		]);
+	});
+
+	it("is case-insensitive like the reference regexes", () => {
+		expect(scrapeReferences("gen 3:16; 2 samuel 4:2", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("2 Samuel", 4, 2),
+		]);
 	});
 });
