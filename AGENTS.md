@@ -32,8 +32,7 @@ npm test           # vitest run
 ```
 
 `npm run build` must pass before committing; `npm test` and `npm run lint`
-should be clean (lint currently carries one known warning about the settings
-tab declarative API — future work, not a blocker).
+should be clean (zero errors, zero warnings).
 
 ## Repository layout
 
@@ -101,9 +100,15 @@ tests/
 - **The persisted key `chapVerseDelimter` is a historical typo on purpose.**
   Renaming it would break every user's saved settings. Keep the typo; only new
   keys need correct spelling.
-- Settings UI changes should keep working on `minAppVersion` (currently 1.6.7+);
-  the declarative settings API (`getSettingDefinitions()`) requires 1.13+ and
-  has not been adopted yet.
+- The settings tab uses the declarative settings API (`getSettingDefinitions()`
+  plus `getControlValue`/`setControlValue` overrides); `minAppVersion` is
+  1.13.0. Do not re-add an imperative `display()` — Obsidian 1.13+ bypasses it
+  when `getSettingDefinitions()` returns definitions, and the
+  `obsidianmd/settings-tab/no-deprecated-display` lint rule flags a leftover.
+- Control keys bind to top-level `settings` properties by default; keys that
+  need conversion (e.g. `autoIndexDelay` string↔number) or side effects (the
+  delimiter-change modal) go through the `getControlValue`/`setControlValue`
+  overrides. Exclusion-list rows use the `exclusion-<index>` key prefix.
 
 ## Manifest rules (`manifest.json`)
 

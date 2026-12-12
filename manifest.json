@@ -2,7 +2,7 @@
 	"id": "scripture-indexer",
 	"name": "Scripture Indexer",
 	"version": "1.3.0",
-	"minAppVersion": "1.6.7",
+	"minAppVersion": "1.13.0",
 	"description": "Indexes references to scriptures in notes.",
 	"author": "jdrbrn",
 	"isDesktopOnly": false

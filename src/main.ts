@@ -1,4 +1,4 @@
-import { App, ButtonComponent, debounce, Debouncer, Modal, normalizePath, Plugin, PluginSettingTab, Setting, TextComponent, TFile } from "obsidian";
+import { App, debounce, Debouncer, Modal, normalizePath, Plugin, PluginSettingTab, Setting, TFile, type SettingDefinitionItem, type SettingGroupItem } from "obsidian";
 
 import { addRef, removeReferences, type ScriptureIndexMap } from "./index";
 import { renderIndex } from "./renderer";
@@ -247,6 +247,42 @@ export default class ScriptureIndexer extends Plugin {
 	WriteIndexDebounce = debounce(() => this.WriteIndex(), 1000, true);
 }
 
+// Prompt the user to reset (and optionally reindex) the stored index after
+// the chapter/verse delimiter changes, which invalidates existing references.
+class ResetIndexModal extends Modal {
+	plugin: ScriptureIndexer;
+
+	constructor(app: App, plugin: ScriptureIndexer) {
+		super(app);
+		this.plugin = plugin;
+		this.setTitle("Reset index?");
+		new Setting(this.contentEl)
+			.setName("The delimiter has changed. " + (plugin.settings.enableAutoIndex ? "Reset and reindex?" : "Reset index?"));
+		new Setting(this.contentEl)
+			.addButton((btn) =>
+				btn
+					.setButtonText("No")
+					.onClick(() => this.close())
+			)
+			.addButton((btn) =>
+				btn
+					.setButtonText("Yes")
+					.setCta()
+					.onClick(async () => {
+						this.plugin.settings.indexMap = [];
+						await this.plugin.WriteIndex();
+						await this.plugin.saveSettings();
+						if (this.plugin.settings.enableAutoIndex) void this.plugin.IndexAllFiles();
+						this.close();
+					})
+			);
+	}
+}
+
+// Control-key prefix for exclusion-list rows; the suffix is the row's index
+// in settings.exclusionList
+const EXCLUSION_KEY_PREFIX = "exclusion-";
+
 class ScriptureIndexerSettingTab extends PluginSettingTab {
 	plugin: ScriptureIndexer;
 
@@ -255,132 +291,108 @@ class ScriptureIndexerSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
-	display(): void {
-		const { containerEl } = this;
-
-		containerEl.empty();
-
-		new Setting(containerEl)
-			.setName("Index file path")
-			.setDesc("The where the index file will be located.")
-			.addText((text) => text
-				.setValue(this.plugin.settings.indexFilePath)
-				.onChange(async (value) => {
-					this.plugin.settings.indexFilePath = normalizePath(value);
-					await this.plugin.saveSettings();
-				}));
-
-		class ResetIndexModal extends Modal {
-			constructor(app: App, plugin: ScriptureIndexer) {
-				super(app);
-				this.setTitle("Reset index?");
-				new Setting(this.contentEl)
-					.setName("The delimiter has changed. " + (plugin.settings.enableAutoIndex ? "Reset and reindex?" : "Reset index?"));
-				new Setting(this.contentEl)
-					.addButton((btn) =>
-						btn
-							.setButtonText("No")
-							.onClick(() => this.close())
-					)
-					.addButton((btn) =>
-						btn
-							.setButtonText("Yes")
-							.setCta()
-							.onClick(async () => {
-								plugin.settings.indexMap = [];
-								await plugin.WriteIndex();
-								await plugin.saveSettings();
-								if (plugin.settings.enableAutoIndex) void plugin.IndexAllFiles();
-								this.close();
-							})
-					);
-			}
-		}
-
-		new Setting(containerEl)
-			.setName("Chapter and verse delimiter")
-			.setDesc("The character that you use to seperate chapters and verses")
-			.addDropdown((dropdown) => dropdown
-				.addOption(":", ":")
-				.addOption("#", "#")
-				.addOption(".", ".")
-				.setValue(this.plugin.settings.chapVerseDelimter)
-				.onChange(async (val) => {
-					this.plugin.settings.chapVerseDelimter = val;
-					await this.plugin.saveSettings();
-					new ResetIndexModal(this.app, this.plugin).open();
-				}));
-
-		new Setting(containerEl)
-			.setName("Enable automatic indexing")
-			.setDesc("Update the index when files are saved, renamed, moved, or deleted")
-			.addToggle((toggle) => toggle
-				.setValue(this.plugin.settings.enableAutoIndex)
-				.onChange(async (val) => {
-					this.plugin.settings.enableAutoIndex = val;
-					await this.plugin.saveSettings();
-				})
-			);
-
-		new Setting(containerEl)
-			.setName("Automatic indexing delay")
-			.setDesc("How long to wait after editing a file before indexing")
-			.addDropdown((dropdown) => dropdown
-				.addOption("0", "0 Seconds")
-				.addOption("1000", "1 Second")
-				.addOption("2000", "2 Seconds")
-				.addOption("3000", "3 Seconds")
-				.addOption("4000", "4 Seconds")
-				.addOption("5000", "5 Seconds")
-				.setValue(this.plugin.settings.autoIndexDelay.toString())
-				.onChange(async (val) => {
-					this.plugin.settings.autoIndexDelay = Number(val);
-					await this.plugin.saveSettings();
-				})
-			);
-
-		new Setting(containerEl)
-			.setName("Paths to exclude from indexing")
-			.setDesc("Files and/or folders to exclude from automatic indexing")
-			.addButton((btn) => btn
-				.setButtonText("Add item")
-				.onClick(async () => {
-					this.plugin.settings.exclusionList.push("");
-					await this.plugin.saveSettings();
-					this.display();
-				})
-			);
-
-		// Could probably do a for loop with an index instead
-		let i = 0;
-		// For each item on the ExclusionList create a settings entry for it
-		this.plugin.settings.exclusionList.forEach((listItem) => {
-			// Save the index as a const for use in the callbacks
-			const listIndex = i;
-			// Create a div for the text entry and delete button
-			const listDiv = containerEl.createDiv({ cls: "scripture-indexer-exclusion-row" });
-
-			// Add the text entry
-			const filepathinput = new TextComponent(listDiv)
-				.setValue(listItem)
-				.onChange(async (val) => {
-					this.plugin.settings.exclusionList[listIndex] = val;
-					await this.plugin.saveSettings();
-				});
-			filepathinput.inputEl.addClass("scripture-indexer-exclusion-input");
-
-			// Add the delete button
-			const removeButton = new ButtonComponent(listDiv)
-				.setButtonText("X")
-				.onClick(async () => {
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				name: "Index file path",
+				desc: "The where the index file will be located.",
+				control: { type: "text", key: "indexFilePath" },
+			},
+			{
+				name: "Chapter and verse delimiter",
+				desc: "The character that you use to seperate chapters and verses",
+				control: {
+					type: "dropdown",
+					key: "chapVerseDelimter",
+					options: { ":": ":", "#": "#", ".": "." },
+				},
+			},
+			{
+				name: "Enable automatic indexing",
+				desc: "Update the index when files are saved, renamed, moved, or deleted",
+				control: { type: "toggle", key: "enableAutoIndex" },
+			},
+			{
+				name: "Automatic indexing delay",
+				desc: "How long to wait after editing a file before indexing",
+				control: {
+					type: "dropdown",
+					key: "autoIndexDelay",
+					options: {
+						"0": "0 Seconds",
+						"1000": "1 Second",
+						"2000": "2 Seconds",
+						"3000": "3 Seconds",
+						"4000": "4 Seconds",
+						"5000": "5 Seconds",
+					},
+				},
+			},
+			{
+				type: "list",
+				heading: "Paths to exclude from indexing",
+				emptyState: "No excluded paths.",
+				addItem: {
+					name: "Add item",
+					action: () => {
+						this.plugin.settings.exclusionList.push("");
+						void this.plugin.saveSettings();
+						this.update();
+					},
+				},
+				onDelete: (index) => {
 					// Splice by index rather than by value so duplicate entries
 					// don't cause the wrong row to be removed
-					this.plugin.settings.exclusionList.splice(listIndex, 1);
-					await this.plugin.saveSettings();
-					this.display();
-				});
-			removeButton.buttonEl.addClass("scripture-indexer-exclusion-delete");
-			i++;
-		});
+					this.plugin.settings.exclusionList.splice(index, 1);
+					void this.plugin.saveSettings();
+					this.update();
+				},
+				items: this.plugin.settings.exclusionList.map((_, index): SettingGroupItem => ({
+					name: "Excluded path",
+					searchable: false,
+					control: { type: "text", key: `${EXCLUSION_KEY_PREFIX}${index}` },
+				})),
+			},
+		];
+	}
+
+	getControlValue(key: string): unknown {
+		if (key.startsWith(EXCLUSION_KEY_PREFIX)) {
+			const index = Number(key.slice(EXCLUSION_KEY_PREFIX.length));
+			return this.plugin.settings.exclusionList[index] ?? "";
+		}
+		if (key === "autoIndexDelay") {
+			// Dropdown option keys are strings; the setting stores milliseconds as a number
+			return String(this.plugin.settings.autoIndexDelay);
+		}
+		return super.getControlValue(key);
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		if (key.startsWith(EXCLUSION_KEY_PREFIX)) {
+			const index = Number(key.slice(EXCLUSION_KEY_PREFIX.length));
+			this.plugin.settings.exclusionList[index] = String(value);
+			await this.plugin.saveSettings();
+			return;
+		}
+		switch (key) {
+			case "indexFilePath":
+				this.plugin.settings.indexFilePath = normalizePath(String(value));
+				break;
+			case "chapVerseDelimter":
+				this.plugin.settings.chapVerseDelimter = String(value);
+				await this.plugin.saveSettings();
+				// The new delimiter invalidates the stored index - offer to reset/reindex
+				new ResetIndexModal(this.app, this.plugin).open();
+				return;
+			case "autoIndexDelay":
+				this.plugin.settings.autoIndexDelay = Number(value);
+				break;
+			default:
+				// Writes this.plugin.settings[key] and persists it
+				await super.setControlValue(key, value);
+				return;
+		}
+		await this.plugin.saveSettings();
 	}
 }
