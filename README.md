@@ -4,11 +4,21 @@ Scrapes your notes to find references to Scriptures and then indexes them.
 
 When indexing files it will automatically get rid of old/dead indexes. If enabled it will index automatically on save, and automatically clean the index on deletion and renaming.
 
-References should be cited in the form Book Chapter:Verse or Chapter.Verse
-An interval of verses can be cited with a hyphen.<br>
-Multiple verses or intervals in the same chapter can be separated by a comma.<br>
-Different chapters or books need to be separated with a semicolon.<br>
-Example: Gen 1:1,2,3-5; 2:1; Ex 1:1<br>
+## Reference formats
+
+References are indexed when they match one of these supported forms. `Book` can be a book's full name, an abbreviation, or a dotted abbreviation (`Genesis`, `Gen`, `Gen.`), and case is ignored. The chapter/verse delimiter defaults to `:` and can be changed in settings.
+
+- `Gen 3:16` - a single verse
+- `Gen 3:16-20` - a verse range, expanded to each verse
+- `Gen 3:16,20` - multiple verses in the same chapter (a space after the comma is optional: `Gen 3:16, 20`)
+- `Gen 3:16; 2:5` - a continuation in the same book (a chapter-only continuation like `Gen 3:16; 4` works too; the space after the `;` is optional: `Gen 3:16;2:5`)
+- `Gen 3:16; Ex 2:2` - references to multiple books
+- `Gen 3` - a chapter-only reference
+- `Jude 3` - a book without chapters; its verse number is indexed as a chapter
+
+Separate references with `;` (the following space is optional) or a line break - a single space between references is not a separator.
+
+Example: `Gen 1:1,2,3-5; 2:1; Ex 1:1`
 
 ## Commands
 Reset index - Resets the index
