@@ -33,10 +33,18 @@ export function buildReferenceRegex(key: string, delimiter: string): RegExp {
 }
 
 // Reject a match preceded by a word character (e.g. the "Re" inside
-// "Before 3:16") or by a digit+space (e.g. the "John" inside "1 John 3:16",
-// which should only match via the "1 John" key). This is the JavaScript
-// replacement for the original lookbehind assertion (?<!(\d )|(\w)).
-function passesStartGuard(contents: string, matchStart: number): boolean {
+// "Before 3:16") or by a digit+space that forms a numbered book name
+// (e.g. the "John" inside "1 John 3:16", which should only match via the
+// "1 John" key). This is the JavaScript replacement for the original
+// lookbehind assertion (?<!(\d )|(\w)).
+//
+// The original digit+space rule rejected ANY match preceded by a digit+space,
+// which also rejected legitimate references such as the "John" in
+// "Gen 3:16 John 3:16" (the "6 " there is the tail of the previous verse
+// number, not a book number). The rule now only rejects when the preceding
+// digit+space+key forms a real numbered book name from BibleBooksNameTable
+// (e.g. "1 John"), which is what the rule was originally meant to prevent.
+function passesStartGuard(contents: string, matchStart: number, key: string): boolean {
 	if (matchStart === 0) {
 		return true;
 	}
@@ -45,7 +53,12 @@ function passesStartGuard(contents: string, matchStart: number): boolean {
 		return false;
 	}
 	if (matchStart >= 2 && previous === " " && /\d/.test(contents[matchStart - 2] ?? "")) {
-		return false;
+		// Only reject when the digit+space+key forms a numbered book name
+		// (e.g. "1 John"); a verse tail like "…16 John …" is not one
+		const numberedForm = contents.slice(matchStart - 2, matchStart) + key;
+		if (BibleBooksNameTable.has(numberedForm)) {
+			return false;
+		}
 	}
 	return true;
 }
@@ -66,7 +79,7 @@ export function scrapeReferences(contents: string, delimiter: string): ScrapedRe
 			if (match === null) {
 				break;
 			}
-			if (!passesStartGuard(contents, match.index)) {
+			if (!passesStartGuard(contents, match.index, key)) {
 				position = match.index + 1;
 				continue;
 			}

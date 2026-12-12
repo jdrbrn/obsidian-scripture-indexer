@@ -108,10 +108,15 @@ describe("scrapeReferences", () => {
 		expect(scrapeReferences("xGen 3:16", ":")).toEqual([]);
 	});
 
-	it("does not match a key preceded by a digit and space (lookbehind digit-space rule)", () => {
+	it("does not match a bare key inside a numbered book name", () => {
 		// "John" must not match inside "1 John 3:16" - only the "1 John" key may match
 		expect(scrapeReferences("1 John 3:16", ":")).toEqual([ref("1 John", 3, 16)]);
-		expect(scrapeReferences("2 Gen 3:4", ":")).toEqual([]);
+	});
+
+	it("matches a key preceded by a digit+space that is not a numbered book name", () => {
+		// "2 Gen" is not a book name, so the "Gen 3:4" reference is valid there;
+		// the original digit+space rule rejected it regardless
+		expect(scrapeReferences("2 Gen 3:4", ":")).toEqual([ref("Genesis", 3, 4)]);
 	});
 
 	it("matches both the numbered and unnumbered form when they are separate references", () => {
@@ -184,10 +189,13 @@ describe("scrapeReferences", () => {
 		]);
 	});
 
-	it("skips a reference preceded by a verse number and space (historic digit-space rule)", () => {
-		// The digit+space rule also fires on "…16 John …", skipping the second reference;
-		// only the "1 John" key may match a numbered book name
-		expect(scrapeReferences("Gen 3:16 John 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+	it("finds both references when separated by a space after a verse number", () => {
+		// The "6 " tail of "Gen 3:16" no longer rejects the "John" reference; only
+		// digit+space prefixes that form numbered book names ("1 John") reject
+		expect(scrapeReferences("Gen 3:16 John 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("John", 3, 16),
+		]);
 	});
 
 	it("ignores text with a trailing space absorbed into the match", () => {

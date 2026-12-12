@@ -27,10 +27,7 @@ const CURATED_CORPUS: string[] = [
 	"Gen 1:2a",
 	"Jude 16",
 	"Jude 1:16",
-	"Jude 16 Jude 17",
 	"Before 3:16",
-	"Before 3:16 Jude 16",
-	"2 Gen 3:4",
 	"1 John 3:16",
 	"1 John 3:16 and John 3:16",
 	"xGen 3:16",
@@ -42,15 +39,20 @@ const CURATED_CORPUS: string[] = [
 	"Gen 1:2; 3-4",
 	"Gen 3:16; 4-6",
 	"Gen 3:16; 4-",
-	"Gen 3:16 John 3:16 Rev 3:16",
 	"Gen 3:16\nJohn 3:16",
+	"Gen 3:16; John 3:16",
+	"Gen 3:16, John 3:16",
+	"Gen 1:1\nGen 2:2\nGen 3:3",
+	"Ex 1:1; Lev 2:3",
+	"Rev 3:16\nRev 4:8",
+	"Jude 4\nJude 5",
+	"1 John 3:16\n2 John 1:2",
+	"Gen 1:2 John 3:16",
 	"Rev 3:16 ",
 	"Gen 3:16, 3:16",
 	"Gen 1:1,2:2",
-	"2 Samuel 3:16 2 Samuel 4:2",
 	"x 2 Samuel 3:16",
 	"aGen 1:1 John 3:16",
-	"Gen 3:16 2 John 3:16",
 	"Gen 1:1 2:2",
 	"Gen 1:2; :3",
 	"Gen 1:2;  3",
@@ -59,7 +61,6 @@ const CURATED_CORPUS: string[] = [
 	"1Th 3:16",
 	"Gen 1:1; 2:2; 3:3; 4:4",
 	"Rev 3:16, 4:2-8; 5:1",
-	"Ex. 1:1 Lev. 2:3",
 ];
 
 // Deterministic PRNG (mulberry32) so the fuzz cases are reproducible
@@ -139,6 +140,69 @@ describe("intentional behavior changes vs. the original implementation", () => {
 		expect(scrapeReferences("Gen. 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
 		expect(scrapeReferences("Rev. 3:16", ":")).toEqual([ref("Revelation", 3, 16)]);
 		expect(scrapeReferences("1 Sam. 3:16", ":")).toEqual([ref("1 Samuel", 3, 16)]);
+	});
+
+	it("finds a reference preceded by a verse-number tail (refined digit+space rule)", () => {
+		// The original rule rejected ANY match preceded by digit+space, which also
+		// rejected the "John" in "Gen 3:16 John 3:16" - the "6 " there is the tail
+		// of the previous verse number, not a book number. The rule now only
+		// rejects digit+space prefixes that form a numbered book name ("1 John").
+		expect(scrapeReferences("Gen 3:16 John 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("John", 3, 16),
+		]);
+		expect(legacyScrapeReferences("Gen 3:16 John 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+		expect(scrapeReferences("Gen 3:16 John 3:16 Rev 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("John", 3, 16),
+			ref("Revelation", 3, 16),
+		]);
+		// Each key is scanned independently, so the numbered book "2 John" is found
+		// even though the previous match's tail absorbed the space before it
+		expect(scrapeReferences("Gen 3:16 2 John 3:16", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("2 John", 3, 16),
+		]);
+		expect(legacyScrapeReferences("Gen 3:16 2 John 3:16", ":")).toEqual([ref("Genesis", 3, 16)]);
+		expect(scrapeReferences("Jude 16 Jude 17", ":")).toEqual([ref("Jude", 16, 0), ref("Jude", 17, 0)]);
+		expect(legacyScrapeReferences("Jude 16 Jude 17", ":")).toEqual([ref("Jude", 16, 0)]);
+		expect(scrapeReferences("Before 3:16 Jude 16", ":")).toEqual([ref("Jude", 16, 0)]);
+		expect(legacyScrapeReferences("Before 3:16 Jude 16", ":")).toEqual([]);
+	});
+
+	it("matches a key preceded by a digit+space that is not a numbered book name", () => {
+		// "2 Gen" is not a book name, so the "Gen 3:4" reference is valid there;
+		// the original rule rejected it regardless
+		expect(scrapeReferences("2 Gen 3:4", ":")).toEqual([ref("Genesis", 3, 4)]);
+		expect(legacyScrapeReferences("2 Gen 3:4", ":")).toEqual([]);
+		// Same for a dotted key whose numbered form ("1 Lev.") doesn't exist
+		expect(scrapeReferences("Ex. 1:1 Lev. 2:3", ":")).toEqual([
+			ref("Exodus", 1, 1),
+			ref("Leviticus", 2, 3),
+		]);
+		expect(legacyScrapeReferences("Ex. 1:1 Lev. 2:3", ":")).toEqual([ref("Exodus", 1, 1)]);
+	});
+
+	it("finds a numbered book name after a verse number, except when absorbed", () => {
+		// With the ":" delimiter the first match's verse tail absorbs the " 2" of
+		// the second "2 Samuel", so only one ref is found - identical in both
+		// implementations. With "#" or "." nothing is absorbed, so the refined
+		// guard lets the second "2 Samuel" match (the original rule rejected it).
+		expect(scrapeReferences("2 Samuel 3:16 2 Samuel 4:2", ":")).toEqual([ref("2 Samuel", 3, 16)]);
+		expect(legacyScrapeReferences("2 Samuel 3:16 2 Samuel 4:2", ":")).toEqual([ref("2 Samuel", 3, 16)]);
+		expect(scrapeReferences("2 Samuel 3:16 2 Samuel 4:2", "#")).toEqual([
+			ref("2 Samuel", 3, 0),
+			ref("2 Samuel", 4, 0),
+		]);
+		expect(legacyScrapeReferences("2 Samuel 3:16 2 Samuel 4:2", "#")).toEqual([ref("2 Samuel", 3, 0)]);
+	});
+
+	it("still rejects a bare key that looks like a numbered book name", () => {
+		// "1 John"/"2 John"/"3 John" are real book names, so the bare "John" inside
+		// them is still rejected
+		expect(scrapeReferences("1 John 3:16", ":")).toEqual([ref("1 John", 3, 16)]);
+		expect(scrapeReferences("2 John 3:16", ":")).toEqual([ref("2 John", 3, 16)]);
+		expect(scrapeReferences("3 John 1:2", ":")).toEqual([ref("3 John", 1, 2)]);
 	});
 });
 
