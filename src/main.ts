@@ -295,12 +295,12 @@ class ScriptureIndexerSettingTab extends PluginSettingTab {
 		return [
 			{
 				name: "Index file path",
-				desc: "The where the index file will be located.",
+				desc: "Where the index file will be located.",
 				control: { type: "text", key: "indexFilePath" },
 			},
 			{
 				name: "Chapter and verse delimiter",
-				desc: "The character that you use to seperate chapters and verses",
+				desc: "The character that you use to separate chapters and verses",
 				control: {
 					type: "dropdown",
 					key: "chapVerseDelimter",

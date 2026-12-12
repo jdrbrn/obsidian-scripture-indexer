@@ -99,7 +99,7 @@ function collectReferencesFromMatch(
 	book: string,
 	delimiter: string,
 ): void {
-	// Get rid of book (abbreviation) + then split with "; " to get seperate Chapter/Verse references
+	// Get rid of book (abbreviation) + then split with "; " to get separate Chapter/Verse references
 	// Also gets rid of any trailing "; " if in a list w/ different book references in source text
 	const chapterVerseLookups = match.slice(key.length + 1).split("; ");
 	for (const lookup of chapterVerseLookups) {
