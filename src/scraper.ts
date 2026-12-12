@@ -43,13 +43,12 @@ export function buildReferenceRegex(key: string, delimiter: string): RegExp {
 // space after it is optional) or a line break in the supported grammar, never
 // by a bare space.
 //
-// Known limitation (deliberately deferred - revisit later): a numbered-book
-// key can grab the digit of the previous reference's number when references
-// are separated by a bare space - "Gen 1:2 John 3:16" emits a bogus
-// "2 John 3:16". The original lookbehind implementation behaved identically
-// (verified three-way against it). A fix would need extra guard signals
-// (punctuation-glued digits and "<book key> <space>" digits, with a book-key
-// word check so prose like "See 2 John 1:2" still matches).
+// Known limitation (deliberately not fixed - documented in README and
+// AGENTS.md): a numbered-book key can grab the digit of the previous
+// reference's number when references are separated by a bare space -
+// "Gen 1:2 John 3:16" emits a bogus "2 John 3:16". The original lookbehind
+// implementation behaved identically (verified three-way against it). Do not
+// attempt to fix it without explicit direction.
 function passesStartGuard(contents: string, matchStart: number): boolean {
 	if (matchStart === 0) {
 		return true;

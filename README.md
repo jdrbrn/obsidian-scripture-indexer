@@ -18,6 +18,8 @@ References are indexed when they match one of these supported forms. `Book` can 
 
 Separate references with `;` (the following space is optional) or a line break - a single space between references is not a separator.
 
+References separated in any other way - a bare space, or a comma placed before a book name (e.g. `Gen 2:1, 2 John 2:2`) - are non-standard. The indexer can produce unintended results for these: a real reference may be missed, or an extraneous or incorrect reference may be indexed.
+
 Example: `Gen 1:1,2,3-5; 2:1; Ex 1:1`
 
 ## Commands

@@ -78,6 +78,12 @@ tests/
 - The index layer guards its input: `addRef` drops refs with a NaN chapter or
   verse (the parser can emit them when a match absorbs garbage), pinned in
   `tests/index.test.ts`.
+- Known limitation (deliberately not fixed): when references are separated by
+  a bare space or a comma, a numbered-book key can grab the digit of the
+  previous reference's number (e.g. `Gen 2 John 3:16` emits both `Gen 2` and
+  `2 John 3:16`). This matches the original implementation's behavior. It is
+  documented in the README as non-standard input that can lead to unintended
+  behavior - do not attempt to fix it without explicit direction.
 - When changing scraper behavior: pin every edge case with an explicit
   expectation in `tests/scraper.test.ts` — new keys, delimiters, guards, and
   quirks each get their own case.
