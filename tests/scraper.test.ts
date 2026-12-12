@@ -1,7 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { scrapeReferences, type ScrapedReference } from "../src/scraper";
+import { escapeRegExp, scrapeReferences, type ScrapedReference } from "../src/scraper";
 
 const ref = (book: string, chapter: number, verse: number): ScrapedReference => ({ book, chapter, verse });
+
+describe("escapeRegExp", () => {
+	it("escapes regex metacharacters and leaves safe characters alone", () => {
+		expect(escapeRegExp(".")).toBe("\\.");
+		expect(escapeRegExp("]")).toBe("\\]");
+		expect(escapeRegExp("^")).toBe("\\^");
+		expect(escapeRegExp("-")).toBe("\\-");
+		expect(escapeRegExp("\\")).toBe("\\\\");
+		expect(escapeRegExp("[")).toBe("\\[");
+		expect(escapeRegExp("*")).toBe("\\*");
+		expect(escapeRegExp(":")).toBe(":");
+		expect(escapeRegExp("#")).toBe("#");
+	});
+});
+
+describe("delimiter handling", () => {
+	it("escapes delimiters that would otherwise break the character class", () => {
+		// An unescaped "]" or "^" would produce an invalid or negated character class
+		expect(scrapeReferences("Gen 3]16", "]")).toEqual([ref("Genesis", 3, 16)]);
+		expect(scrapeReferences("Gen 3^16", "^")).toEqual([ref("Genesis", 3, 16)]);
+	});
+});
 
 describe("scrapeReferences", () => {
 	it("finds a basic book chapter:verse reference", () => {
