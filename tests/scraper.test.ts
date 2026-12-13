@@ -229,6 +229,15 @@ describe("scrapeReferences", () => {
 		]);
 	});
 
+	it("supports a space after a comma in a verse list", () => {
+		// "Gen 3:16, 20" is the same grammar as "Gen 3:16,20" (README: the
+		// space after a comma is optional)
+		expect(scrapeReferences("Gen 3:16, 20", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 3, 20),
+		]);
+	});
+
 	it("absorbs a trailing comma-space into a NaN verse lookup (historic quirk)", () => {
 		// The first match absorbs the trailing ", " and the leftover space becomes
 		// a garbage verse that parseInt turns into NaN. NaN verses are never indexed
