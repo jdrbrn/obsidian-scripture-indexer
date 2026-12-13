@@ -64,7 +64,7 @@ tests/
   audited and ported to unit tests — the durable regression net is
   comprehensive unit tests pinning desired behavior, not matching the
   original bugs.
-- Three intentional behavior changes exist vs. the original implementation and
+- Four intentional behavior changes exist vs. the original implementation and
   are pinned there:
   1. Book keys are regex-escaped (dotted keys like `Gen.` match literally,
      not as wildcards).
@@ -75,6 +75,10 @@ tests/
      chapter ref there, and the swallow could hide the real second ref).
   3. The space after a separating semicolon is optional: `Gen 3:16;2:5`
      parses the continuation (the original required `"; "` and dropped it).
+  4. A range dash is only absorbed when glued to a digit, and a space is never
+     absorbed before a dash: prose like `Gen 3:16 - 20 kings` no longer
+     fabricates a range endpoint (the original tail class `[-\d, ;ab]*`
+     swallowed the spaced dash and digits and expanded them as a range).
 - The index layer guards its input: `addRef` drops refs with a NaN chapter or
   verse (the parser can emit them when a match absorbs garbage), pinned in
   `tests/index.test.ts`.

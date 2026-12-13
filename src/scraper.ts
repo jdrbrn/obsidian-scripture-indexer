@@ -29,7 +29,17 @@ export function buildReferenceRegex(key: string, delimiter: string): RegExp {
 	// the regex. Several keys end in "." (e.g. "Gen."), and embedding them raw
 	// made that dot a regex wildcard, so "GenX 3:16" used to match via the
 	// "Gen." key. Escaping makes every key match literally.
-	return new RegExp(escapeRegExp(key) + " \\d+([" + escapeRegExp(delimiter) + ",]\\d+[-\\d, ;ab]*)*", "gi");
+	//
+	// The match tail absorbs only what the supported grammar allows after a
+	// verse number: a dash glued to a digit (a range bound like "16-20"),
+	// digits, commas, semicolons, a/b verse suffixes, and a space that is not
+	// followed by a dash (the optional space of ", 20" and "; 2:5"). A dash
+	// surrounded by spaces is prose, not a range bound: "Gen 3:16 - 20 kings"
+	// indexes only Gen 3:16. The original tail class [-\d, ;ab]* absorbed such
+	// prose runs and fabricated range endpoints from them; a digit run glued
+	// straight to a range (e.g. "16-20k") is still absorbed, being
+	// indistinguishable from a glued range bound.
+	return new RegExp(escapeRegExp(key) + " \\d+([" + escapeRegExp(delimiter) + ",]\\d+(?:-\\d|[\\d,;ab]| (?!-))*)*", "gi");
 }
 
 // Reject a match preceded by a word character (e.g. the "Re" inside

@@ -79,6 +79,22 @@ describe("scrapeReferences", () => {
 		]);
 	});
 
+	it("expands a glued range whose bounds carry a/b suffixes", () => {
+		// Suffix on the lower bound: "2b-4" strips to 2 and expands 2-4
+		expect(scrapeReferences("Ps 1:2b-4", ":")).toEqual([
+			ref("Psalms", 1, 2),
+			ref("Psalms", 1, 3),
+			ref("Psalms", 1, 4),
+		]);
+		// Suffix on the upper bound: "3-6a" strips to 6 and expands 3-6
+		expect(scrapeReferences("1Ki 2:3-6a", ":")).toEqual([
+			ref("1 Kings", 2, 3),
+			ref("1 Kings", 2, 4),
+			ref("1 Kings", 2, 5),
+			ref("1 Kings", 2, 6),
+		]);
+	});
+
 	it("treats Jude verses as chapters", () => {
 		expect(scrapeReferences("Jude 16", ":")).toEqual([ref("Jude", 16, 0)]);
 		// Jude written as chapter:verse still parses as chapter 1 verse 16 (historic behavior)
@@ -357,6 +373,50 @@ describe("numbered-book tail truncation", () => {
 		expect(scrapeReferences("gen 3:16; 2 samuel 4:2", ":")).toEqual([
 			ref("Genesis", 3, 16),
 			ref("2 Samuel", 4, 2),
+		]);
+	});
+});
+
+describe("prose after a reference is not absorbed as a range", () => {
+	it("does not treat a spaced prose dash as a verse range", () => {
+		// " - 20" after the reference is prose: the dash is preceded by a
+		// space, so the tail stops before it and only Gen 3:16 is indexed
+		expect(scrapeReferences("Gen 3:16 - 20 kings reigned", ":")).toEqual([
+			ref("Genesis", 3, 16),
+		]);
+	});
+
+	it("does not treat a spaced prose dash as a chapter interval", () => {
+		// The " 4" continuation is kept; " - 6" is prose and drops out
+		expect(scrapeReferences("Gen 3:16; 4 - 6 kings reigned", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 4, 0),
+		]);
+	});
+
+	it("does not absorb a dash that is glued but followed by a space", () => {
+		// A range dash must be glued to a digit on both sides; "16- 20" is prose
+		expect(scrapeReferences("Gen 3:16- 20 kings reigned", ":")).toEqual([
+			ref("Genesis", 3, 16),
+		]);
+	});
+
+	it("keeps a comma verse list intact when prose follows with a dash", () => {
+		// " - 30" is prose, not a range starting from the list's last verse
+		expect(scrapeReferences("Ps 88:1,2,3 - 30 verses of lament", ":")).toEqual([
+			ref("Psalms", 88, 1),
+			ref("Psalms", 88, 2),
+			ref("Psalms", 88, 3),
+		]);
+	});
+
+	it("never absorbs a non-ASCII dash (em or en dash)", () => {
+		// Em/en dashes were never part of the tail class and stay prose
+		expect(scrapeReferences("Gen 3:16 — 20 kings reigned", ":")).toEqual([
+			ref("Genesis", 3, 16),
+		]);
+		expect(scrapeReferences("Gen 3:16 – 20 kings reigned", ":")).toEqual([
+			ref("Genesis", 3, 16),
 		]);
 	});
 });
