@@ -18,6 +18,8 @@ References are indexed when they match one of these supported forms. `Book` can 
 
 A range dash must be written without spaces around it (`Gen 3:16-20`; likewise for chapter intervals like `Gen 3:16; 4-6`). A dash surrounded by spaces is treated as prose, not as a range: `Gen 3:16 - 20 kings reigned` indexes only `Gen 3:16`.
 
+A verse number can carry a single alphabetic-character suffix, upper- or lowercase (`Gen 3:25a`, `Gen 3:25C`); the suffix is stripped and the whole verse is indexed. Suffixes work at range bounds and in verse lists too: `Gen 3:25b-30a` indexes verses 25-30.
+
 Separate references with `;` (the following space is optional) or a line break - a single space between references is not a separator.
 
 References separated in any other way - a bare space, or a comma placed before a book name (e.g. `Gen 2:1, 2 John 2:2`) - are non-standard. The indexer can produce unintended results for these: a real reference may be missed, or an extraneous or incorrect reference may be indexed.

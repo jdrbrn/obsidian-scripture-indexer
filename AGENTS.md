@@ -64,7 +64,7 @@ tests/
   audited and ported to unit tests — the durable regression net is
   comprehensive unit tests pinning desired behavior, not matching the
   original bugs.
-- Four intentional behavior changes exist vs. the original implementation and
+- Five intentional behavior changes exist vs. the original implementation and
   are pinned there:
   1. Book keys are regex-escaped (dotted keys like `Gen.` match literally,
      not as wildcards).
@@ -79,6 +79,10 @@ tests/
      absorbed before a dash: prose like `Gen 3:16 - 20 kings` no longer
      fabricates a range endpoint (the original tail class `[-\d, ;ab]*`
      swallowed the spaced dash and digits and expanded them as a range).
+  5. A verse suffix is a single alphabetic character (any case) glued straight
+     after the verse digit; the original tail class absorbed `a`/`b` anywhere
+     in the tail run. Any letter now works at range bounds and in verse lists
+     (`Gen 3:25c-30` and `Gen 3:25c,27` parse as a range and a list).
 - The index layer guards its input: `addRef` drops refs with a NaN chapter or
   verse (the parser can emit them when a match absorbs garbage), pinned in
   `tests/index.test.ts`.

@@ -30,16 +30,19 @@ export function buildReferenceRegex(key: string, delimiter: string): RegExp {
 	// made that dot a regex wildcard, so "GenX 3:16" used to match via the
 	// "Gen." key. Escaping makes every key match literally.
 	//
-	// The match tail absorbs only what the supported grammar allows after a
-	// verse number: a dash glued to a digit (a range bound like "16-20"),
-	// digits, commas, semicolons, a/b verse suffixes, and a space that is not
+	// After a verse number the regex allows one suffix character glued straight
+	// to the digit: any letter, upper- or lowercase (the "i" flag makes [a-z]
+	// match A-Z as well), stripped by parseInt (ex: "25c" -> 25). The suffix
+	// is glue-only on purpose: a letter absorbed anywhere in the tail would
+	// run into a following book name ("; 2 Samuel") and defeat the
+	// swallowed-book-number truncation. The rest of the tail absorbs only what
+	// the supported grammar allows: a dash glued to a digit (a range bound
+	// like "16-20"), digits, commas, semicolons, and a space that is not
 	// followed by a dash (the optional space of ", 20" and "; 2:5"). A dash
 	// surrounded by spaces is prose, not a range bound: "Gen 3:16 - 20 kings"
 	// indexes only Gen 3:16. The original tail class [-\d, ;ab]* absorbed such
-	// prose runs and fabricated range endpoints from them; a digit run glued
-	// straight to a range (e.g. "16-20k") is still absorbed, being
-	// indistinguishable from a glued range bound.
-	return new RegExp(escapeRegExp(key) + " \\d+([" + escapeRegExp(delimiter) + ",]\\d+(?:-\\d|[\\d,;ab]| (?!-))*)*", "gi");
+	// prose runs and fabricated range endpoints from them.
+	return new RegExp(escapeRegExp(key) + " \\d+([" + escapeRegExp(delimiter) + ",]\\d+[a-z]?(?:-\\d|[\\d,;]| (?!-))*)*", "gi");
 }
 
 // Reject a match preceded by a word character (e.g. the "Re" inside
@@ -200,7 +203,7 @@ function addChapterReference(references: ScrapedReference[], book: string, chapt
 			}
 		}
 	} else {
-		// parseInt will auto strip references to an a/b verse (ex: 25a -> 25)
+		// parseInt will auto strip a trailing suffix (ex: 25a -> 25)
 		references.push({ book, chapter: parseInt(chapter), verse: 0 });
 	}
 }
@@ -222,7 +225,7 @@ function addVerseReference(references: ScrapedReference[], book: string, chapter
 			}
 		}
 	} else {
-		// parseInt will auto strip references to an a/b verse (ex: 25a -> 25)
+		// parseInt will auto strip a trailing suffix (ex: 25a -> 25)
 		references.push({ book, chapter: parseInt(chapter), verse: parseInt(verseLookup) });
 	}
 }

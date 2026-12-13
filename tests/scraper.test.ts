@@ -420,3 +420,62 @@ describe("prose after a reference is not absorbed as a range", () => {
 		]);
 	});
 });
+
+describe("accepts any single alphabetic-character verse suffix", () => {
+	it("indexes a standalone ref with any lowercase suffix letter", () => {
+		expect(scrapeReferences("Gen 3:25c", ":")).toEqual([ref("Genesis", 3, 25)]);
+	});
+
+	it("indexes a standalone ref with any uppercase suffix letter", () => {
+		expect(scrapeReferences("Gen 3:25C", ":")).toEqual([ref("Genesis", 3, 25)]);
+	});
+
+	it("expands a range whose lower bound carries a suffix letter", () => {
+		// "25c" strips to 25 and the glued range 25-30 expands
+		expect(scrapeReferences("Gen 3:25c-30", ":")).toEqual([
+			ref("Genesis", 3, 25),
+			ref("Genesis", 3, 26),
+			ref("Genesis", 3, 27),
+			ref("Genesis", 3, 28),
+			ref("Genesis", 3, 29),
+			ref("Genesis", 3, 30),
+		]);
+	});
+
+	it("expands a range whose upper bound carries a suffix letter", () => {
+		expect(scrapeReferences("Gen 3:25-30c", ":")).toEqual([
+			ref("Genesis", 3, 25),
+			ref("Genesis", 3, 26),
+			ref("Genesis", 3, 27),
+			ref("Genesis", 3, 28),
+			ref("Genesis", 3, 29),
+			ref("Genesis", 3, 30),
+		]);
+	});
+
+	it("expands a range with an uppercase suffix at the lower bound", () => {
+		expect(scrapeReferences("Ps 1:2B-4", ":")).toEqual([
+			ref("Psalms", 1, 2),
+			ref("Psalms", 1, 3),
+			ref("Psalms", 1, 4),
+		]);
+	});
+
+	it("keeps a verse list whose first item carries a suffix letter", () => {
+		expect(scrapeReferences("Gen 3:25c,27", ":")).toEqual([
+			ref("Genesis", 3, 25),
+			ref("Genesis", 3, 27),
+		]);
+	});
+
+	it("absorbs only one suffix letter", () => {
+		// The second letter ends the match; the indexed result is unchanged
+		expect(scrapeReferences("Gen 3:25ab", ":")).toEqual([ref("Genesis", 3, 25)]);
+	});
+
+	it("does not absorb a non-alphabetic character as a suffix", () => {
+		// Only letters are suffix characters; "#" ends the match, so the
+		// glued range that follows is not absorbed
+		expect(scrapeReferences("Gen 3:25#-30", ":")).toEqual([ref("Genesis", 3, 25)]);
+	});
+});
