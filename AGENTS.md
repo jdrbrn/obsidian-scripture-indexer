@@ -151,6 +151,8 @@ tests/
   `versions.json` validation, build (auto-detects the `build` script), scanner
   lint, build-provenance attestation, and a **draft** GitHub release attaching
   `main.js` and `manifest.json`. Review and publish the draft manually.
+  Scanner policy findings are enforced (`strict: true`) — any finding fails
+  the release build, so keep the lint baseline clean.
 - `versions.json` may look stale between releases; it self-corrects on the next
   `npm version` run.
 - CI (`.github/workflows/ci.yml`) runs lint + build + test on Node 22.x/24.x

@@ -20,5 +20,6 @@ jobs:
             - uses: obsidianmd/obsidian-workflows@v1
               with:
                   mode: release
+                  strict: true
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
