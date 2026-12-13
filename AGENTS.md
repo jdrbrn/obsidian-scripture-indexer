@@ -146,9 +146,11 @@ tests/
 - Bump via `npm version <x.y.z>` — the `version` script runs `version-bump.mjs`
   to update `manifest.json` and `versions.json` (and stages them), then tags.
   `versions.json` maps plugin version → minimum app version.
-- Pushing a tag runs `.github/workflows/release.yml`: `npm ci`, build,
-  provenance attestation, and a **draft** GitHub release attaching `main.js`
-  and `manifest.json`. Review and publish the draft manually.
+- Pushing a tag runs `.github/workflows/release.yml`, which uses the official
+  `obsidianmd/obsidian-workflows@v1` action in `release` mode: manifest and
+  `versions.json` validation, build (auto-detects the `build` script), scanner
+  lint, build-provenance attestation, and a **draft** GitHub release attaching
+  `main.js` and `manifest.json`. Review and publish the draft manually.
 - `versions.json` may look stale between releases; it self-corrects on the next
   `npm version` run.
 - CI (`.github/workflows/ci.yml`) runs lint + build + test on Node 22.x/24.x
