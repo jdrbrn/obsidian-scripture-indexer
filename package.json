@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-scripture-indexer",
-	"version": "1.0.0",
+	"version": "2.0.0",
 	"description": "Indexes references to scriptures in notes.",
 	"main": "main.js",
 	"type": "module",
