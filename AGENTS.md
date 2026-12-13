@@ -197,6 +197,10 @@ particular:
 - Indexing and index-file writes are debounced (see `saveSettingsDebounce`,
   `WriteIndexDebounce`, and the index/deref queues in `src/main.ts`) — keep
   batching file-system-event-driven work rather than writing eagerly.
+- `onunload` flushes pending debounced work (queued indexing/dereferencing and
+  the settings/index writes) so no debouncer timer fires after unload; the
+  `quit` handler flushes both queues and registers the final writes as tasks
+  so Obsidian waits for them.
 
 ## Mobile
 

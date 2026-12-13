@@ -97,18 +97,35 @@ export default class ScriptureIndexer extends Plugin {
 			}
 		}));
 
-		// On quitting try to index on files on queue and save the index and write out to indexfile
-		this.registerEvent(this.app.workspace.on("quit", () => {
+		// On quitting, flush the queued indexing/dereferencing and write the
+		// index and settings. Registering the writes as quit tasks lets
+		// Obsidian wait for them before the app exits.
+		this.registerEvent(this.app.workspace.on("quit", (tasks) => {
 			this.indexQueue.forEach((queueItem) => {
 				queueItem().run();
 			});
-			void this.WriteIndex();
-			void this.saveSettings();
+			this.derefQueue.forEach((queueItem) => {
+				queueItem().run();
+			});
+			tasks.add(() => this.WriteIndex());
+			tasks.add(() => this.saveSettings());
 		}));
 	}
 
 	onunload() {
-
+		// Flush pending debounced work instead of letting its timers fire after
+		// unload: force queued indexing/dereferencing to run now, then flush
+		// the pending settings/index writes. Indexing is async and may complete
+		// after this hook returns - the vault stays alive, so the work finishes
+		// on its own and no timer fires post-unload.
+		for (const queueItem of this.indexQueue.values()) {
+			queueItem.run();
+		}
+		for (const queueItem of this.derefQueue.values()) {
+			queueItem.run();
+		}
+		void this.saveSettingsDebounce.run();
+		void this.WriteIndexDebounce.run();
 	}
 
 	onExternalSettingsChange() {
