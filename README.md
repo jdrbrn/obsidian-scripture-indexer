@@ -1,8 +1,10 @@
-# Obsidian Scripture Indexer
+# Scripture Indexer
 
-Scrapes your notes to find references to Scriptures and then indexes them.
+Scrapes your notes for Bible references and indexes them into a single note.
 
-When indexing files it will automatically get rid of old/dead indexes. If enabled it will index automatically on save, and automatically clean the index on deletion and renaming.
+Requires Obsidian 1.13.0 or later.
+
+Indexing removes old/dead references automatically. If enabled, indexing runs automatically on save, and the index is cleaned up on deletion and rename.
 
 ## Reference formats
 
@@ -22,28 +24,29 @@ A verse number can carry a single alphabetic-character suffix, upper- or lowerca
 
 Separate references with `;` (the following space is optional) or a line break - a single space between references is not a separator.
 
-References separated in any other way - a bare space, or a comma placed before a book name (e.g. `Gen 2:1, 2 John 2:2`) - are non-standard. The indexer can produce unintended results for these: a real reference may be missed, or an extraneous or incorrect reference may be indexed.
-
 Example: `Gen 1:1,2,3-5; 2:1; Ex 1:1`
 
+### Non-standard input
+
+References separated in any other way - a bare space, or a comma placed before a book name (e.g. `Gen 2:1, 2 John 2:2`) - are non-standard. The indexer can produce unintended results for these: a real reference may be missed, or an extraneous or incorrect reference may be indexed.
+
 ## Commands
-Reset index - Resets the index
 
-Index all files - Indexes all markdown files in the vault
-
-Index this file - Indexes the currently active note
+| Command | Description |
+| --- | --- |
+| Index all files | Indexes all markdown files in the vault |
+| Index this file | Indexes the currently active note |
+| Reset index | Resets the index |
 
 ## Settings
-Index file path - What file to write the index to  (Index.md by default)<br>
-Index file path is excluded from automatic indexing if enabled.
 
-Chapter and verse delimiter - What character you use to separate chapters and verses in your notes (Defaults to ':')
-
-Enable automatic indexing - Toggles if index should be automatically updated when files changes are detected (Enabled by default)
-
-Automatic indexing delay - How long to wait to make sure a file is done being edited before indexing it (3 Seconds by default)
-
-Paths to exclude from indexing - Files and/or folders that should not be automatically indexed
+| Setting | Default | Description |
+| --- | --- | --- |
+| Index file path | `Index.md` | Where the index is written; excluded from automatic indexing |
+| Chapter and verse delimiter | `:` | Character separating chapters and verses (`:`, `#`, `.`); changing it offers to reset/reindex |
+| Enable automatic indexing | on | Update the index when files are saved, renamed, moved, or deleted |
+| Automatic indexing delay | 3 seconds | Wait after editing a file before indexing it |
+| Paths to exclude from indexing | (empty) | Files and/or folders excluded from automatic indexing |
 
 ## AI Assistance
 
