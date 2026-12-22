@@ -24,6 +24,8 @@ A range dash must be written without spaces around it (`Gen 3:16-20`; likewise f
 
 A verse number can carry a single alphabetic-character suffix, upper- or lowercase (`Gen 3:25a`, `Gen 3:25C`); the suffix is stripped and the whole verse is indexed. Suffixes work at range bounds and in verse lists too: `Gen 3:25b-30a` indexes verses 25-30.
 
+Numbers beyond the canon maximum - 150 chapters (Psalms), 176 verses (Psalm 119) - are treated as garbage and ignored. A range whose upper bound is over the cap still indexes its lower bound when that bound is valid: `Gen 1:1-300` indexes only `Gen 1:1`, while `Gen 1:300-400` indexes nothing.
+
 Separate references with `;` (the following space is optional) or a line break - a single space between references is not a separator.
 
 Example: `Gen 1:1,2,3-5; 2:1; Ex 1:1`

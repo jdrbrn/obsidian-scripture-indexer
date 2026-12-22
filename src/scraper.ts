@@ -1,4 +1,4 @@
-import { BibleBooksNameTable } from "./books";
+import { BibleBooksNameTable, MAX_CHAPTER, MAX_VERSE } from "./books";
 
 // A single scripture reference parsed out of a note's contents
 export interface ScrapedReference {
@@ -186,46 +186,79 @@ function collectReferencesFromMatch(
 	}
 }
 
-// Add a chapter-only reference (or a chapter interval) to references
+// True when a parsed chapter/verse number is a usable index value: finite
+// (parseInt yields NaN when a match absorbs garbage) and within the canon
+// maximum. A huge digit run parses to an enormous finite number - garbage
+// that would blow up the expansion loops below and the index structures the
+// renderer, removeReferences, and serialization walk by length.
+function withinCap(value: number, cap: number): boolean {
+	return Number.isFinite(value) && value >= 0 && value <= cap;
+}
+
+// Add a chapter-only reference (or a chapter interval) to references.
+// Numbers beyond the canon maximum are garbage and dropped; an interval whose
+// upper bound is over the cap (or garbage) keeps its lower bound when that
+// bound is valid - the first reference of the range is the part most likely
+// intended.
 function addChapterReference(references: ScrapedReference[], book: string, chapter: string): void {
 	// Check for the chapter being for an interval of verses and handle if needed
 	if (chapter.includes("-")) {
 		const boundaries = chapter.split("-");
-		// Check if actually an interval or just a rogue "-" included in regex
-		// By checking if second bound is valid or NaN when parsed
-		if (Number.isNaN(parseInt(boundaries[1] ?? ""))) {
-			references.push({ book, chapter: parseInt(chapter), verse: 0 });
-		} else {
-			const lowerBound = parseInt(boundaries[0] ?? "");
-			const upperBound = parseInt(boundaries[1] ?? "");
-			for (let i = lowerBound; i <= upperBound; i++) {
-				references.push({ book, chapter: i, verse: 0 });
-			}
+		const lowerBound = parseInt(boundaries[0] ?? "");
+		const upperBound = parseInt(boundaries[1] ?? "");
+		if (!withinCap(lowerBound, MAX_CHAPTER)) {
+			// The first bound is garbage or over the cap - nothing valid to keep
+			return;
+		}
+		if (!withinCap(upperBound, MAX_CHAPTER)) {
+			// Upper bound is garbage or over the cap: keep the first chapter ref only
+			references.push({ book, chapter: lowerBound, verse: 0 });
+			return;
+		}
+		for (let i = lowerBound; i <= upperBound; i++) {
+			references.push({ book, chapter: i, verse: 0 });
 		}
 	} else {
 		// parseInt will auto strip a trailing suffix (ex: 25a -> 25)
-		references.push({ book, chapter: parseInt(chapter), verse: 0 });
+		const chapterNum = parseInt(chapter);
+		if (withinCap(chapterNum, MAX_CHAPTER)) {
+			references.push({ book, chapter: chapterNum, verse: 0 });
+		}
 	}
 }
 
-// Add a verse reference (or a verse interval) within a chapter to references
+// Add a verse reference (or a verse interval) within a chapter to references.
+// The chapter is checked against the canon maximum first, then the verse the
+// same way an interval is: an upper bound over the cap (or garbage) keeps its
+// lower-bound verse when that verse is valid.
 function addVerseReference(references: ScrapedReference[], book: string, chapter: string, verseLookup: string): void {
+	const chapterNum = parseInt(chapter);
+	if (!withinCap(chapterNum, MAX_CHAPTER)) {
+		// The chapter alone is over the cap - the whole ref is garbage
+		return;
+	}
 	// Check for the lookup being for an interval of verses and handle if needed
 	if (verseLookup.includes("-")) {
 		const verseBoundaries = verseLookup.split("-");
-		// Check if actually an interval or just a rogue "-" included in regex
-		// By checking if second bound is valid or NaN when parsed
-		if (Number.isNaN(parseInt(verseBoundaries[1] ?? ""))) {
-			references.push({ book, chapter: parseInt(chapter), verse: parseInt(verseBoundaries[0] ?? "") });
-		} else {
-			const lowerBound = parseInt(verseBoundaries[0] ?? "");
-			const upperBound = parseInt(verseBoundaries[1] ?? "");
-			for (let i = lowerBound; i <= upperBound; i++) {
-				references.push({ book, chapter: parseInt(chapter), verse: i });
-			}
+		const lowerBound = parseInt(verseBoundaries[0] ?? "");
+		const upperBound = parseInt(verseBoundaries[1] ?? "");
+		if (!withinCap(lowerBound, MAX_VERSE)) {
+			// The first bound is garbage or over the cap - nothing valid to keep
+			return;
+		}
+		if (!withinCap(upperBound, MAX_VERSE)) {
+			// Upper bound is garbage or over the cap: keep the first verse ref only
+			references.push({ book, chapter: chapterNum, verse: lowerBound });
+			return;
+		}
+		for (let i = lowerBound; i <= upperBound; i++) {
+			references.push({ book, chapter: chapterNum, verse: i });
 		}
 	} else {
 		// parseInt will auto strip a trailing suffix (ex: 25a -> 25)
-		references.push({ book, chapter: parseInt(chapter), verse: parseInt(verseLookup) });
+		const verseNum = parseInt(verseLookup);
+		if (withinCap(verseNum, MAX_VERSE)) {
+			references.push({ book, chapter: chapterNum, verse: verseNum });
+		}
 	}
 }

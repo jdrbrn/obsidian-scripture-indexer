@@ -47,3 +47,11 @@ export const BookOrder = ["Genesis", "Exodus", "Leviticus", "Numbers", "Deuteron
 	"Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi", "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians", "2 Corinthians",
 	"Galatians", "Ephesians", "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James", "1 Peter", "2 Peter",
 	"1 John", "2 John", "3 John", "Jude", "Revelation"];
+
+// Largest chapter/verse numbers the supported canon contains: Psalms has 150
+// chapters and the longest chapter, Psalm 119, has 176 verses. These caps are
+// the garbage boundary for scraping and for sanitizing persisted index data -
+// numbers beyond them are typos or absorbed digits, never real scripture. If
+// the canon table ever widens, revisit these caps in the same change.
+export const MAX_CHAPTER = 150;
+export const MAX_VERSE = 176;

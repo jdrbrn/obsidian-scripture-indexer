@@ -238,26 +238,24 @@ describe("scrapeReferences", () => {
 		]);
 	});
 
-	it("absorbs a trailing comma-space into a NaN verse lookup (historic quirk)", () => {
-		// The first match absorbs the trailing ", " and the leftover space becomes
-		// a garbage verse that parseInt turns into NaN. NaN verses are never indexed
-		// (the addRef guard drops NaN chapter/verse refs), never rendered, and never
-		// persist (a named property on an array is dropped by JSON), so the written
-		// index is unaffected
+	it("drops a NaN verse absorbed from a trailing comma-space", () => {
+		// The first match absorbs the trailing ", " and the leftover becomes a
+		// garbage verse lookup; parseInt turns it into NaN, which the cap check
+		// rejects at parse time (the addRef NaN guard remains a backstop), so the
+		// garbage never reaches the index
 		expect(scrapeReferences("Gen 1:1, Gen 2:2", ":")).toEqual([
 			ref("Genesis", 1, 1),
-			ref("Genesis", 1, NaN),
 			ref("Genesis", 2, 2),
 		]);
 	});
 
-	it("absorbs an empty chapter into a NaN chapter lookup (historic quirk)", () => {
+	it("drops an empty chapter absorbed into a NaN chapter lookup", () => {
 		// The "; :3" continuation has no chapter before the delimiter, so
-		// parseInt("") yields NaN. The addRef guard drops it, so it never
-		// reaches the index map
+		// parseInt("") yields NaN, which the cap check rejects at parse time
+		// (the addRef NaN guard remains a backstop) - it never reaches the
+		// index map
 		expect(scrapeReferences("Gen 1:2; :3", ":")).toEqual([
 			ref("Genesis", 1, 2),
-			ref("Genesis", NaN, 3),
 		]);
 	});
 
@@ -302,6 +300,82 @@ describe("scrapeReferences", () => {
 	it("drops an a/b suffix that directly follows a chapter-only number", () => {
 		// The pattern only absorbs a/b letters inside verse groups, so "Gen 25a" matches "Gen 25"
 		expect(scrapeReferences("Gen 25a", ":")).toEqual([ref("Genesis", 25, 0)]);
+	});
+});
+
+describe("chapter and verse caps", () => {
+	// The canon maxima: Psalms has 150 chapters and the longest chapter,
+	// Psalm 119, has 176 verses. Numbers beyond the caps are garbage and
+	// dropped; an interval whose upper bound is over the cap keeps its lower
+	// bound when that bound is valid
+
+	it("indexes refs at the cap boundary", () => {
+		expect(scrapeReferences("Ps 150", ":")).toEqual([ref("Psalms", 150, 0)]);
+		expect(scrapeReferences("Ps 119:176", ":")).toEqual([ref("Psalms", 119, 176)]);
+	});
+
+	it("drops single refs beyond the cap", () => {
+		expect(scrapeReferences("Ps 151", ":")).toEqual([]);
+		expect(scrapeReferences("Ps 119:177", ":")).toEqual([]);
+		expect(scrapeReferences("Gen 151:1", ":")).toEqual([]);
+		expect(scrapeReferences("Gen 1:177", ":")).toEqual([]);
+	});
+
+	it("drops a huge digit run instead of expanding it", () => {
+		// The expansion loops must never run for garbage numbers: a huge upper
+		// bound keeps its valid lower bound, and huge single numbers are dropped
+		expect(scrapeReferences("Gen 1:1-999999999", ":")).toEqual([ref("Genesis", 1, 1)]);
+		expect(scrapeReferences("Gen 1:99999999999999", ":")).toEqual([]);
+		expect(scrapeReferences("Gen 999999999999:1", ":")).toEqual([]);
+		expect(scrapeReferences("Gen 999999999999:1-5", ":")).toEqual([]);
+	});
+
+	it("keeps the first verse of a range whose upper bound is over the cap", () => {
+		expect(scrapeReferences("Gen 1:1-300", ":")).toEqual([ref("Genesis", 1, 1)]);
+		expect(scrapeReferences("Gen 1:170-177", ":")).toEqual([ref("Genesis", 1, 170)]);
+	});
+
+	it("drops a verse range whose lower bound is over the cap", () => {
+		expect(scrapeReferences("Gen 1:300-400", ":")).toEqual([]);
+		expect(scrapeReferences("Gen 1:177-300", ":")).toEqual([]);
+	});
+
+	it("drops verse refs in a chapter over the cap", () => {
+		expect(scrapeReferences("Gen 151:1-5", ":")).toEqual([]);
+		expect(scrapeReferences("Gen 151:1", ":")).toEqual([]);
+	});
+
+	it("expands a chapter interval within the cap", () => {
+		// Chapter intervals ride a semicolon continuation - a bare "Gen 148-150"
+		// only indexes chapter 148, the dash being prose outside a continuation
+		expect(scrapeReferences("Gen 3:16; 148-150", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 148, 0),
+			ref("Genesis", 149, 0),
+			ref("Genesis", 150, 0),
+		]);
+	});
+
+	it("keeps the first chapter of an interval whose upper bound is over the cap", () => {
+		expect(scrapeReferences("Gen 3:16; 148-151", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 148, 0),
+		]);
+		expect(scrapeReferences("Gen 3:16; 1-200", ":")).toEqual([
+			ref("Genesis", 3, 16),
+			ref("Genesis", 1, 0),
+		]);
+	});
+
+	it("drops a chapter interval whose lower bound is over the cap", () => {
+		expect(scrapeReferences("Gen 3:16; 151-200", ":")).toEqual([
+			ref("Genesis", 3, 16),
+		]);
+	});
+
+	it("applies the chapter cap to Jude verse-as-chapter refs", () => {
+		expect(scrapeReferences("Jude 150", ":")).toEqual([ref("Jude", 150, 0)]);
+		expect(scrapeReferences("Jude 151", ":")).toEqual([]);
 	});
 });
 

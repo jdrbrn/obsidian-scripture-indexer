@@ -39,9 +39,9 @@ should be clean (zero errors, zero warnings).
 ```
 src/
   main.ts       # Plugin lifecycle, queues, settings UI — the ONLY module importing "obsidian"
-  books.ts      # Bible book name/abbreviation table + canon order (pure)
+  books.ts      # Bible book name/abbreviation table + canon order + canon maxima (pure)
   scraper.ts    # Reference matching + parsing (pure)
-  index.ts      # ScriptureIndexMap operations: addRef / removeReferences (pure)
+  index.ts      # ScriptureIndexMap operations: addRef / removeReferences / sanitizeIndexMap (pure)
   renderer.ts   # Renders the index map to markdown (pure)
 tests/
   *.test.ts     # Vitest suites
@@ -83,9 +83,21 @@ tests/
      after the verse digit; the original tail class absorbed `a`/`b` anywhere
      in the tail run. Any letter now works at range bounds and in verse lists
      (`Gen 3:25c-30` and `Gen 3:25c,27` parse as a range and a list).
+- Chapter/verse numbers are capped at the canon maxima (`MAX_CHAPTER` 150 /
+  `MAX_VERSE` 176 in `books.ts`): numbers beyond the caps are dropped at parse
+  time, and a range whose upper bound is over the cap (or garbage) keeps its
+  lower bound when that bound is valid - chapter intervals behave the same.
+  Pinned in `tests/scraper.test.ts` ("chapter and verse caps").
 - The index layer guards its input: `addRef` drops refs with a NaN chapter or
-  verse (the parser can emit them when a match absorbs garbage), pinned in
-  `tests/index.test.ts`.
+  verse (a backstop - the cap check rejects NaN garbage at parse time now),
+  pinned in `tests/index.test.ts`.
+- `sanitizeIndexMap` (`src/index.ts`) drops persisted index entries the
+  scraper could never produce (out-of-bounds or non-integer indices,
+  non-array levels, non-string refs) and runs at settings load. It rebuilds
+  dirty levels into fresh arrays rather than deleting entries, so no array
+  keeps a garbage-spanned length - every consumer walks arrays by length -
+  and returns the sanitized map, since a dirty root is replaced wholesale.
+  Pinned in `tests/index.test.ts`.
 - Known limitation (deliberately not fixed): when references are separated by
   a bare space or a comma, a numbered-book key can grab the digit of the
   previous reference's number (e.g. `Gen 2 John 3:16` emits both `Gen 2` and

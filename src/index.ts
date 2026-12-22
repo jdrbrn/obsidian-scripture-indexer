@@ -1,4 +1,4 @@
-import { BookOrder } from "./books";
+import { BookOrder, MAX_CHAPTER, MAX_VERSE } from "./books";
 
 // Book -> Chapters -> Verses -> Refs (paths to files)
 // Index of the chapter/verse array is the number of the Chapter/Verse
@@ -46,6 +46,107 @@ export function addRef(indexMap: ScriptureIndexMap, book: string, chapter: numbe
 	if (!verseArray.includes(refPath)) {
 		verseArray.push(refPath);
 	}
+}
+
+// Clean one level of the index: collect the entries with valid indices and
+// values into a fresh array, leaving garbage behind - never copied. A garbage
+// key beyond 2^32-2 is a named property rather than an array element, which a
+// length reset cannot clear, so copying the valid entries into a fresh array
+// is the only way to be rid of it. Returns the input array itself when the
+// level is already clean, so untouched levels keep their identity.
+function cleanLevel(arr: unknown[], isValidIndex: (index: number) => boolean, isValidValue: (value: unknown) => boolean): unknown[] {
+	let dirty = false;
+	const cleaned: unknown[] = [];
+	for (const key of Object.keys(arr)) {
+		const index = Number(key);
+		const value = arr[index];
+		if (isValidIndex(index) && isValidValue(value)) {
+			cleaned[index] = value;
+		} else {
+			dirty = true;
+		}
+	}
+	return dirty ? cleaned : arr;
+}
+
+// Index predicates for sanitizeIndexMap: book/chapter/verse positions are
+// bounded by the canon; positions within a verse's ref list have no natural
+// bound (a note may cite one verse many times) and are only checked for being
+// a usable array index
+function isBookIndex(index: number): boolean {
+	return Number.isInteger(index) && index >= 0 && index < BookOrder.length;
+}
+
+function isChapterIndex(index: number): boolean {
+	return Number.isInteger(index) && index >= 0 && index <= MAX_CHAPTER;
+}
+
+function isVerseIndex(index: number): boolean {
+	return Number.isInteger(index) && index >= 0 && index <= MAX_VERSE;
+}
+
+function isArrayValue(value: unknown): boolean {
+	return Array.isArray(value);
+}
+
+// Drop non-string entries from a verse's ref list. Ref positions carry no
+// meaning (unlike book/chapter/verse indices), so the kept refs close up
+// instead of leaving holes - the renderer walks by length and would render a
+// hole as an empty wikilink row.
+function sanitizeRefList(refs: unknown[]): void {
+	const cleaned = refs.filter((ref) => typeof ref === "string");
+	if (cleaned.length === refs.length) {
+		return;
+	}
+	refs.length = 0;
+	for (const ref of cleaned) {
+		refs.push(ref);
+	}
+}
+
+// Drop index entries the scraper could never produce, so corrupt or outdated
+// persisted data (data.json is user-editable and syncs across devices) cannot
+// trip the renderer, removeReferences, or settings serialization. Runs at
+// settings load, before anything walks the index. Dirty levels are rebuilt
+// into fresh arrays rather than trimmed in place (cleanLevel), because every
+// consumer walks arrays by length and a garbage key beyond 2^32-2 is a named
+// property a length reset cannot clear. The walk visits only set keys
+// (Object.keys skips holes), so a huge sparse level is cleaned without
+// iterating its length.
+// Returns the sanitized root: dirty levels are replaced, so callers must use
+// the returned map even when the input root itself stayed clean.
+export function sanitizeIndexMap(indexMap: ScriptureIndexMap): ScriptureIndexMap {
+	if (!Array.isArray(indexMap)) {
+		return [];
+	}
+	const books: unknown[] = cleanLevel(indexMap, isBookIndex, isArrayValue);
+	for (let bookIndex = 0; bookIndex < books.length; bookIndex++) {
+		const book = books[bookIndex];
+		if (!Array.isArray(book)) {
+			continue;
+		}
+		const chapters: unknown[] = cleanLevel(book, isChapterIndex, isArrayValue);
+		if (chapters !== book) {
+			books[bookIndex] = chapters;
+		}
+		for (let chapterIndex = 0; chapterIndex < chapters.length; chapterIndex++) {
+			const chapter = chapters[chapterIndex];
+			if (!Array.isArray(chapter)) {
+				continue;
+			}
+			const verses: unknown[] = cleanLevel(chapter, isVerseIndex, isArrayValue);
+			if (verses !== chapter) {
+				chapters[chapterIndex] = verses;
+			}
+			for (const verse of verses) {
+				if (!Array.isArray(verse)) {
+					continue;
+				}
+				sanitizeRefList(verse);
+			}
+		}
+	}
+	return books as ScriptureIndexMap;
 }
 
 // Remove references to a file from the index

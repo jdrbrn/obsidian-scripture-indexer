@@ -1,6 +1,6 @@
 import { App, debounce, Debouncer, MarkdownView, Modal, normalizePath, Plugin, PluginSettingTab, Setting, TFile, type SettingDefinitionItem, type SettingGroupItem } from "obsidian";
 
-import { addRef, removeReferences, type ScriptureIndexMap } from "./index";
+import { addRef, removeReferences, sanitizeIndexMap, type ScriptureIndexMap } from "./index";
 import { renderIndex } from "./renderer";
 import { scrapeReferences } from "./scraper";
 
@@ -170,6 +170,10 @@ export default class ScriptureIndexer extends Plugin {
 	async loadSettings() {
 		const loadedSettings = (await this.loadData()) as Partial<ScriptureIndexerSettings> | null;
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedSettings);
+		// Drop index entries the scraper could never produce (corrupt or outdated
+		// persisted data) before anything walks the index; dirty levels are
+		// rebuilt, so take the sanitized map back
+		this.settings.indexMap = sanitizeIndexMap(this.settings.indexMap);
 	}
 
 	async saveSettings() {
