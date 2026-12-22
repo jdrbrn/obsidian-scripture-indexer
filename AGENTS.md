@@ -183,8 +183,8 @@ tests/
 
 - Branch: `master`. The remote is named **`Remote`** (capital R), not `origin`.
 - No pull requests / CONTRIBUTING.md — changes are committed directly.
-- AI-assisted commits carry a `Assisted-by: <tool>` trailer (e.g.
-  `Assisted-by: OpenCode`, `Assisted-by: Perplexity`). Do **not** use
+- AI-assisted commits carry an `Assisted-by: <Harness> (<Model>)` trailer
+  (e.g. `Assisted-by: OpenCode (Qwen4-35B-A3B)`). Do **not** use
   `Co-authored-by:` for AI.
 - The README has an "AI Assistance" section; keep it accurate if AI involvement
   changes.
