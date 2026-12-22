@@ -170,8 +170,12 @@ export class ScriptureIndexerSettingTab extends PluginSettingTab {
 			case "chapVerseDelimter":
 				this.plugin.settings.chapVerseDelimter = String(value);
 				await this.plugin.saveSettings();
-				// The new delimiter invalidates the stored index - offer to reset/reindex
-				new ResetIndexModal(this.app, this.plugin).open();
+				// The new delimiter invalidates the stored references - offer to
+				// reset/reindex. Skip the prompt when the index is empty: there is
+				// nothing stored to invalidate.
+				if (this.plugin.settings.indexMap.length > 0) {
+					new ResetIndexModal(this.app, this.plugin).open();
+				}
 				return;
 			case "autoIndexDelay":
 				this.plugin.settings.autoIndexDelay = Number(value);
