@@ -12,6 +12,7 @@ export interface ScriptureIndexerSettings {
 	chapVerseDelimter: string;
 	exclusionList: Array<string>;
 	indexReadingView: boolean;
+	showFullPathInIndex: boolean;
 }
 
 const DEFAULT_SETTINGS: ScriptureIndexerSettings = {
@@ -21,7 +22,8 @@ const DEFAULT_SETTINGS: ScriptureIndexerSettings = {
 	autoIndexDelay: 3000,
 	chapVerseDelimter: ":",
 	exclusionList: [],
-	indexReadingView: true
+	indexReadingView: true,
+	showFullPathInIndex: false
 };
 
 export default class ScriptureIndexer extends Plugin {
@@ -285,7 +287,7 @@ export default class ScriptureIndexer extends Plugin {
 		let indexFile = vault.getFileByPath(this.settings.indexFilePath)!;
 
 		// Overwrite indexFile with new contents
-		await vault.process(indexFile, () => { return renderIndex(this.settings.indexMap); });
+		await vault.process(indexFile, () => { return renderIndex(this.settings.indexMap, this.settings.showFullPathInIndex); });
 		// Keep an already-open index view in reading view after the update
 		this.RequestIndexReadingViewEnforcement();
 	}
@@ -383,6 +385,11 @@ class ScriptureIndexerSettingTab extends PluginSettingTab {
 				name: "Index file path",
 				desc: "Where the index file will be located.",
 				control: { type: "text", key: "indexFilePath" },
+			},
+			{
+				name: "Show full file path in index",
+				desc: "Show each reference's full path (minus the .md extension) as the link text in the index instead of just the file name.",
+				control: { type: "toggle", key: "showFullPathInIndex" },
 			},
 			{
 				name: "Show index in reading view",
@@ -487,6 +494,13 @@ class ScriptureIndexerSettingTab extends PluginSettingTab {
 					// file-open or layout-change event
 					this.plugin.RequestIndexReadingViewEnforcement();
 				}
+				return;
+			case "showFullPathInIndex":
+				this.plugin.settings.showFullPathInIndex = Boolean(value);
+				await this.plugin.saveSettings();
+				// Re-render the index right away so the change is visible
+				// without waiting for the next indexing event
+				await this.plugin.WriteIndex();
 				return;
 			default:
 				// Writes this.plugin.settings[key] and persists it

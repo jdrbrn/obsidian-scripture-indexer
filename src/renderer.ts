@@ -1,8 +1,10 @@
 import { BookOrder } from "./books";
 import type { ScriptureIndexMap } from "./index";
 
-// Render the index map as the markdown contents of the index file
-export function renderIndex(indexMap: ScriptureIndexMap): string {
+// Render the index map as the markdown contents of the index file.
+// showFullPath controls the wikilink display text: the file name by default,
+// the full path (minus the .md extension) when the user asked for it.
+export function renderIndex(indexMap: ScriptureIndexMap, showFullPath = false): string {
 	// Setup var to hold the eventual contents of the indexFile
 	let indexFileContents = "File is automatically generated and any changes will be overwritten\n";
 
@@ -49,8 +51,12 @@ export function renderIndex(indexMap: ScriptureIndexMap): string {
 					}
 					// Get link to ref
 					const refPath = verseArray[refNum] ?? "";
-					// Get name of ref (last part of path is file name; subtract ".md" to get title)
-					const refName = (refPath.split("/").pop() ?? "").slice(0, -3);
+					// Display text: the file name by default (last part of path
+					// is the file name; subtract ".md" to get the title); the
+					// full path minus ".md" when the user asked for it
+					const refName = showFullPath
+						? refPath.slice(0, -3)
+						: (refPath.split("/").pop() ?? "").slice(0, -3);
 					// Add link to output in form [[PATH|Name]]
 					output += "[[" + refPath + "\\|" + refName + "]] |\n";
 					// Inc refCount since we added a reference

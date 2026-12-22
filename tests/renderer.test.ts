@@ -35,6 +35,20 @@ describe("renderIndex", () => {
 		expect(renderIndex(indexMap)).toContain("[[folder/sub/My Note.md\\|My Note]]");
 	});
 
+	it("shows the full path as the display text when full paths are on", () => {
+		const indexMap: ScriptureIndexMap = [];
+		addRef(indexMap, "Genesis", 1, 1, "folder/sub/My Note.md");
+		// The link target is unchanged; only the display text becomes the full
+		// path (minus the .md extension)
+		expect(renderIndex(indexMap, true)).toContain("[[folder/sub/My Note.md\\|folder/sub/My Note]]");
+	});
+
+	it("keeps the file name as the display text when full paths are off", () => {
+		const indexMap: ScriptureIndexMap = [];
+		addRef(indexMap, "Genesis", 1, 1, "folder/sub/My Note.md");
+		expect(renderIndex(indexMap, false)).toContain("[[folder/sub/My Note.md\\|My Note]]");
+	});
+
 	it("orders books by canon and only emits tables that have refs", () => {
 		const indexMap: ScriptureIndexMap = [];
 		addRef(indexMap, "Revelation", 3, 16, "Notes/z.md");

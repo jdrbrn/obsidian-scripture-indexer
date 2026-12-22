@@ -47,6 +47,7 @@ References separated in any other way - a bare space, or a comma placed before a
 | Setting | Default | Description |
 | --- | --- | --- |
 | Index file path | `Index.md` | Where the index is written; excluded from automatic indexing |
+| Show full file path in index | off | Show each reference's full path (minus `.md`) as the link text in the index instead of just the file name |
 | Show index in reading view | on | Open the index file in reading view when it is opened or updated |
 | Chapter and verse delimiter | `:` | Character separating chapters and verses (`:`, `#`, `.`); changing it offers to reset/reindex |
 | Enable automatic indexing | on | Update the index when files are saved, renamed, moved, or deleted |
