@@ -30,19 +30,31 @@ export function buildReferenceRegex(key: string, delimiter: string): RegExp {
 	// made that dot a regex wildcard, so "GenX 3:16" used to match via the
 	// "Gen." key. Escaping makes every key match literally.
 	//
+	// The shared tail absorbs only what the supported grammar allows: a dash
+	// glued to a digit (a range bound like "16-20"), digits, commas,
+	// semicolons, and a space that is not followed by a dash (the optional
+	// space of ", 20" and "; 2:5"). A dash surrounded by spaces is prose, not
+	// a range bound: "Gen 3:16 - 20 kings" indexes only Gen 3:16, and a dash
+	// glued but followed by a space ("16- 20") is prose too. The original tail
+	// class [-\d, ;ab]* absorbed such prose runs and fabricated range endpoints
+	// from them.
+	//
+	// The tail follows BOTH the chapter number and each verse number, so a
+	// chapter-only ref can carry a glued range ("Gen 4-6"), a comma list
+	// ("Gen 3,4"), or a semicolon continuation ("Gen 3; 4-6") just as a verse
+	// ref can; the glue-only rules still keep prose out.
+	const tail = "(?:-\\d|[\\d,;]| (?!-))";
 	// After a verse number the regex allows one suffix character glued straight
 	// to the digit: any letter, upper- or lowercase (the "i" flag makes [a-z]
 	// match A-Z as well), stripped by parseInt (ex: "25c" -> 25). The suffix
 	// is glue-only on purpose: a letter absorbed anywhere in the tail would
 	// run into a following book name ("; 2 Samuel") and defeat the
-	// swallowed-book-number truncation. The rest of the tail absorbs only what
-	// the supported grammar allows: a dash glued to a digit (a range bound
-	// like "16-20"), digits, commas, semicolons, and a space that is not
-	// followed by a dash (the optional space of ", 20" and "; 2:5"). A dash
-	// surrounded by spaces is prose, not a range bound: "Gen 3:16 - 20 kings"
-	// indexes only Gen 3:16. The original tail class [-\d, ;ab]* absorbed such
-	// prose runs and fabricated range endpoints from them.
-	return new RegExp(escapeRegExp(key) + " \\d+([" + escapeRegExp(delimiter) + ",]\\d+[a-z]?(?:-\\d|[\\d,;]| (?!-))*)*", "gi");
+	// swallowed-book-number truncation.
+	return new RegExp(
+		escapeRegExp(key) + " \\d+" + tail + "*" +
+		"([" + escapeRegExp(delimiter) + ",]\\d+[a-z]?" + tail + "*)*",
+		"gi",
+	);
 }
 
 // Reject a match preceded by a word character (e.g. the "Re" inside
@@ -174,7 +186,14 @@ function collectReferencesFromMatch(
 
 		// Check for only chapter ref or for Jude which has no chapters (and verses will be handled as a chapter)
 		if (lookupParts.length === 1) {
-			addChapterReference(references, book, chapter);
+			// A chapter-only lookup can be a single chapter ("4"), a glued range
+			// ("4-6"), a comma list ("3,4"), or a mix ("3,4-6") - the chapter tail
+			// absorbed them into the match. Split the list and resolve each part;
+			// ranges expand inside addChapterReference, single numbers index one
+			// chapter each
+			for (const chapterLookup of chapter.split(",")) {
+				addChapterReference(references, book, chapterLookup);
+			}
 			continue;
 		}
 

@@ -64,7 +64,7 @@ tests/
   audited and ported to unit tests — the durable regression net is
   comprehensive unit tests pinning desired behavior, not matching the
   original bugs.
-- Five intentional behavior changes exist vs. the original implementation and
+- Six intentional behavior changes exist vs. the original implementation and
   are pinned there:
   1. Book keys are regex-escaped (dotted keys like `Gen.` match literally,
      not as wildcards).
@@ -83,6 +83,14 @@ tests/
      after the verse digit; the original tail class absorbed `a`/`b` anywhere
      in the tail run. Any letter now works at range bounds and in verse lists
      (`Gen 3:25c-30` and `Gen 3:25c,27` parse as a range and a list).
+  6. A chapter-only ref can carry a glued range (`Gen 4-6`), a comma list
+     (`Gen 3,4`), or a semicolon continuation (`Gen 3; 4`): the absorption
+     tail follows the chapter number too, not just verse numbers (the
+     original chapter `\d+` had no tail, so these forms indexed only their
+     first number). For chapter-less books (Jude, 2 John, 3 John, Philemon)
+     these numbers are verses, indexed as chapters - `Jude 3-6` is
+     essentially Jude 1:3-6. Pinned in `tests/scraper.test.ts`
+     ("chapter-only ranges, lists, and continuations").
 - Chapter/verse numbers are capped at the canon maxima (`MAX_CHAPTER` 150 /
   `MAX_VERSE` 176 in `books.ts`): numbers beyond the caps are dropped at parse
   time, and a range whose upper bound is over the cap (or garbage) keeps its

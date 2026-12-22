@@ -346,8 +346,9 @@ describe("chapter and verse caps", () => {
 	});
 
 	it("expands a chapter interval within the cap", () => {
-		// Chapter intervals ride a semicolon continuation - a bare "Gen 148-150"
-		// only indexes chapter 148, the dash being prose outside a continuation
+		// Chapter intervals expand after a semicolon continuation; standalone
+		// chapter ranges ("Gen 148-150") expand too (pinned in "chapter-only
+		// ranges, lists, and continuations" below)
 		expect(scrapeReferences("Gen 3:16; 148-150", ":")).toEqual([
 			ref("Genesis", 3, 16),
 			ref("Genesis", 148, 0),
@@ -560,5 +561,142 @@ describe("accepts any single alphabetic-character verse suffix", () => {
 		// Only letters are suffix characters; "#" ends the match, so the
 		// glued range that follows is not absorbed
 		expect(scrapeReferences("Gen 3:25#-30", ":")).toEqual([ref("Genesis", 3, 25)]);
+	});
+});
+
+describe("chapter-only ranges, lists, and continuations", () => {
+	// A chapter-only ref (no verse delimiter) can carry a glued range, a comma
+	// list, or a semicolon continuation, because the chapter number now has the
+	// same absorption tail as a verse number. For chapter-less books (Jude,
+	// 2 John, 3 John, Philemon) these numbers are verses, indexed as chapters -
+	// "Jude 3-6" is essentially Jude 1:3-6, though never written that way.
+
+	it("expands a glued chapter range", () => {
+		expect(scrapeReferences("Gen 4-6", ":")).toEqual([
+			ref("Genesis", 4, 0),
+			ref("Genesis", 5, 0),
+			ref("Genesis", 6, 0),
+		]);
+	});
+
+	it("indexes a comma chapter list", () => {
+		expect(scrapeReferences("Gen 3,4", ":")).toEqual([
+			ref("Genesis", 3, 0),
+			ref("Genesis", 4, 0),
+		]);
+		// A space after the comma is optional, as in verse lists
+		expect(scrapeReferences("Gen 3, 4", ":")).toEqual([
+			ref("Genesis", 3, 0),
+			ref("Genesis", 4, 0),
+		]);
+	});
+
+	it("indexes a mixed list of single chapters and a range", () => {
+		expect(scrapeReferences("Gen 3,4-6", ":")).toEqual([
+			ref("Genesis", 3, 0),
+			ref("Genesis", 4, 0),
+			ref("Genesis", 5, 0),
+			ref("Genesis", 6, 0),
+		]);
+	});
+
+	it("expands a chapter-only semicolon continuation", () => {
+		expect(scrapeReferences("Gen 3; 4", ":")).toEqual([
+			ref("Genesis", 3, 0),
+			ref("Genesis", 4, 0),
+		]);
+	});
+
+	it("expands a continuation that is itself a range", () => {
+		expect(scrapeReferences("Gen 3; 4-6", ":")).toEqual([
+			ref("Genesis", 3, 0),
+			ref("Genesis", 4, 0),
+			ref("Genesis", 5, 0),
+			ref("Genesis", 6, 0),
+		]);
+	});
+
+	it("expands multiple continuations", () => {
+		expect(scrapeReferences("Gen 3; 4; 5", ":")).toEqual([
+			ref("Genesis", 3, 0),
+			ref("Genesis", 4, 0),
+			ref("Genesis", 5, 0),
+		]);
+	});
+
+	it("indexes a verse range in a chapter-less book", () => {
+		expect(scrapeReferences("Jude 3-6", ":")).toEqual([
+			ref("Jude", 3, 0),
+			ref("Jude", 4, 0),
+			ref("Jude", 5, 0),
+			ref("Jude", 6, 0),
+		]);
+	});
+
+	it("indexes a verse list in a chapter-less book", () => {
+		expect(scrapeReferences("Jude 2,3", ":")).toEqual([
+			ref("Jude", 2, 0),
+			ref("Jude", 3, 0),
+		]);
+	});
+
+	it("expands a verse range after a chapter-less book continuation", () => {
+		expect(scrapeReferences("Jude 2; 3-6", ":")).toEqual([
+			ref("Jude", 2, 0),
+			ref("Jude", 3, 0),
+			ref("Jude", 4, 0),
+			ref("Jude", 5, 0),
+			ref("Jude", 6, 0),
+		]);
+	});
+
+	it("indexes a range in other chapter-less books", () => {
+		expect(scrapeReferences("2 John 1-5", ":")).toEqual([
+			ref("2 John", 1, 0),
+			ref("2 John", 2, 0),
+			ref("2 John", 3, 0),
+			ref("2 John", 4, 0),
+			ref("2 John", 5, 0),
+		]);
+		expect(scrapeReferences("Philemon 1-3", ":")).toEqual([
+			ref("Philemon", 1, 0),
+			ref("Philemon", 2, 0),
+			ref("Philemon", 3, 0),
+		]);
+	});
+
+	it("does not absorb a spaced prose dash after a chapter-only ref", () => {
+		// " - 20" is prose: the dash is preceded by a space
+		expect(scrapeReferences("Gen 3 - 20 kings reigned", ":")).toEqual([
+			ref("Genesis", 3, 0),
+		]);
+	});
+
+	it("does not absorb a dash glued but followed by a space after a chapter-only ref", () => {
+		// "4- 6" is prose: a range dash must be glued to a digit on both sides
+		expect(scrapeReferences("Gen 4- 6 kings reigned", ":")).toEqual([
+			ref("Genesis", 4, 0),
+		]);
+	});
+
+	it("truncates a swallowed book number after a chapter-only continuation", () => {
+		// The "; 2 " starts "2 Samuel"; it is the next book's number, not a
+		// Genesis chapter continuation
+		expect(scrapeReferences("Gen 3; 2 Samuel 4:2", ":")).toEqual([
+			ref("Genesis", 3, 0),
+			ref("2 Samuel", 4, 2),
+		]);
+	});
+
+	it("applies the chapter cap to standalone chapter ranges", () => {
+		expect(scrapeReferences("Gen 148-150", ":")).toEqual([
+			ref("Genesis", 148, 0),
+			ref("Genesis", 149, 0),
+			ref("Genesis", 150, 0),
+		]);
+		expect(scrapeReferences("Gen 151-200", ":")).toEqual([]);
+		expect(scrapeReferences("Gen 999999999999", ":")).toEqual([]);
+		// A huge upper bound keeps its valid lower bound
+		expect(scrapeReferences("Gen 1-999999999", ":")).toEqual([ref("Genesis", 1, 0)]);
 	});
 });

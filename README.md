@@ -18,9 +18,13 @@ References are indexed when they match one of these supported forms. `Book` can 
 - `Gen 3:16; 2:5` - a continuation in the same book (a chapter-only continuation like `Gen 3:16; 4` works too; the space after the `;` is optional: `Gen 3:16;2:5`)
 - `Gen 3:16; Ex 2:2` - references to multiple books
 - `Gen 3` - a chapter-only reference
+- `Gen 4-6` - a chapter range, expanded to each chapter
+- `Gen 3,4` - multiple chapters (a space after the comma is optional: `Gen 3, 4`)
+- `Gen 3; 4` - a chapter-only continuation; chains like `Gen 3; 4; 5` work too
 - `Jude 3` - a book without chapters; its verse number is indexed as a chapter
+- `Jude 3-6` - a verse range in a book without chapters, expanded to each verse (essentially Jude 1:3-6)
 
-A range dash must be written without spaces around it (`Gen 3:16-20`; likewise for chapter intervals like `Gen 3:16; 4-6`). A dash surrounded by spaces is treated as prose, not as a range: `Gen 3:16 - 20 kings reigned` indexes only `Gen 3:16`.
+A range dash must be written without spaces around it - for verses (`Gen 3:16-20`), chapters (`Gen 4-6`), and continuations (`Gen 3:16; 4-6`) alike. A dash surrounded by spaces is treated as prose, not as a range: `Gen 3:16 - 20 kings reigned` indexes only `Gen 3:16`, and `Gen 3 - 20 kings reigned` indexes only `Gen 3`.
 
 A verse number can carry a single alphabetic-character suffix, upper- or lowercase (`Gen 3:25a`, `Gen 3:25C`); the suffix is stripped and the whole verse is indexed. Suffixes work at range bounds and in verse lists too: `Gen 3:25b-30a` indexes verses 25-30.
 
