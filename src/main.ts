@@ -1,4 +1,4 @@
-import { App, debounce, Debouncer, Modal, normalizePath, Plugin, PluginSettingTab, Setting, TFile, type SettingDefinitionItem, type SettingGroupItem } from "obsidian";
+import { App, debounce, Debouncer, MarkdownView, Modal, normalizePath, Plugin, PluginSettingTab, Setting, TFile, type SettingDefinitionItem, type SettingGroupItem } from "obsidian";
 
 import { addRef, removeReferences, type ScriptureIndexMap } from "./index";
 import { renderIndex } from "./renderer";
@@ -11,6 +11,7 @@ export interface ScriptureIndexerSettings {
 	autoIndexDelay: number;
 	chapVerseDelimter: string;
 	exclusionList: Array<string>;
+	indexReadingView: boolean;
 }
 
 const DEFAULT_SETTINGS: ScriptureIndexerSettings = {
@@ -19,7 +20,8 @@ const DEFAULT_SETTINGS: ScriptureIndexerSettings = {
 	enableAutoIndex: true,
 	autoIndexDelay: 3000,
 	chapVerseDelimter: ":",
-	exclusionList: []
+	exclusionList: [],
+	indexReadingView: true
 };
 
 export default class ScriptureIndexer extends Plugin {
@@ -97,6 +99,25 @@ export default class ScriptureIndexer extends Plugin {
 			}
 		}));
 
+		// Keep the index file in reading view. "file-open" catches opening the
+		// index; "active-leaf-change" also covers focusing the same file in
+		// another tab, which fires no "file-open"; and "layout-change" fires
+		// once an in-flight open or deferred-tab load has finished, catching
+		// views that were not ready when the other events ran. Views may
+		// still be loading when these fire, so enforcement is also re-run on
+		// a short debounce.
+		this.registerEvent(this.app.workspace.on("file-open", (file) => {
+			if (file?.path === this.settings.indexFilePath) {
+				this.RequestIndexReadingViewEnforcement();
+			}
+		}));
+		this.registerEvent(this.app.workspace.on("active-leaf-change", () => {
+			this.RequestIndexReadingViewEnforcement();
+		}));
+		this.registerEvent(this.app.workspace.on("layout-change", () => {
+			this.RequestIndexReadingViewEnforcement();
+		}));
+
 		// On quitting, flush the queued indexing/dereferencing and write the
 		// index and settings. Registering the writes as quit tasks lets
 		// Obsidian wait for them before the app exits.
@@ -110,6 +131,9 @@ export default class ScriptureIndexer extends Plugin {
 			tasks.add(() => this.WriteIndex());
 			tasks.add(() => this.saveSettings());
 		}));
+
+		// If the index file is already open when the plugin loads, keep it in reading view
+		this.RequestIndexReadingViewEnforcement();
 	}
 
 	onunload() {
@@ -126,6 +150,7 @@ export default class ScriptureIndexer extends Plugin {
 		}
 		void this.saveSettingsDebounce.run();
 		void this.WriteIndexDebounce.run();
+		void this.enforceIndexReadingViewDebounce.run();
 	}
 
 	onExternalSettingsChange() {
@@ -257,11 +282,51 @@ export default class ScriptureIndexer extends Plugin {
 
 		// Overwrite indexFile with new contents
 		await vault.process(indexFile, () => { return renderIndex(this.settings.indexMap); });
+		// Keep an already-open index view in reading view after the update
+		this.RequestIndexReadingViewEnforcement();
 	}
 
 	// Debounce the writeIndex function to batch saving the index
 	// Buffers for 1 second until no more write calls are made
 	WriteIndexDebounce = debounce(() => this.WriteIndex(), 1000, true);
+
+	// Keep the index file in reading view wherever it is open. Uses only
+	// public API and mirrors Obsidian's own view-mode toggle: read the
+	// leaf's view state, set the mode to "preview" (reading view), and
+	// write it back with setViewState. Deferred background leaves are
+	// skipped on purpose - setViewState would fully load them just to
+	// switch the mode - they are handled when the user opens them.
+	async ForceIndexReadingView(): Promise<void> {
+		if (!this.settings.indexReadingView) { return; }
+		const indexPath = this.settings.indexFilePath;
+		const switches: Array<Promise<void>> = [];
+		this.app.workspace.iterateAllLeaves((leaf) => {
+			const view = leaf.view;
+			if (!(view instanceof MarkdownView)) { return; }
+			if (view.file?.path !== indexPath) { return; }
+			// "preview" is Obsidian's reading view mode
+			if (view.getMode() === "preview") { return; }
+			const viewState = leaf.getViewState();
+			if (viewState.state == null) { return; }
+			viewState.state.mode = "preview";
+			// No `active` flag - never steal focus from the user's current tab
+			switches.push(leaf.setViewState(viewState).catch(() => {
+				// Switch failed; leave the view in its current mode
+			}));
+		});
+		await Promise.all(switches);
+	}
+
+	// Request reading-view enforcement: run it now, and re-run it shortly
+	// after in case views were still loading when the request came in
+	// (e.g., a file that is still opening)
+	RequestIndexReadingViewEnforcement(): void {
+		void this.ForceIndexReadingView();
+		this.enforceIndexReadingViewDebounce();
+	}
+
+	// Debounced re-check of the reading-view enforcement; buffers for 250ms
+	enforceIndexReadingViewDebounce = debounce(() => void this.ForceIndexReadingView(), 250, true);
 }
 
 // Prompt the user to reset (and optionally reindex) the stored index after
@@ -314,6 +379,11 @@ class ScriptureIndexerSettingTab extends PluginSettingTab {
 				name: "Index file path",
 				desc: "Where the index file will be located.",
 				control: { type: "text", key: "indexFilePath" },
+			},
+			{
+				name: "Show index in reading view",
+				desc: "Open the index file in reading view when it is opened or updated.",
+				control: { type: "toggle", key: "indexReadingView" },
 			},
 			{
 				name: "Chapter and verse delimiter",
@@ -405,6 +475,15 @@ class ScriptureIndexerSettingTab extends PluginSettingTab {
 			case "autoIndexDelay":
 				this.plugin.settings.autoIndexDelay = Number(value);
 				break;
+			case "indexReadingView":
+				this.plugin.settings.indexReadingView = Boolean(value);
+				await this.plugin.saveSettings();
+				if (this.plugin.settings.indexReadingView) {
+					// Apply right away instead of waiting for the next
+					// file-open or layout-change event
+					this.plugin.RequestIndexReadingViewEnforcement();
+				}
+				return;
 			default:
 				// Writes this.plugin.settings[key] and persists it
 				await super.setControlValue(key, value);

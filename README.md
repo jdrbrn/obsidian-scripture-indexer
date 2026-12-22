@@ -6,6 +6,8 @@ Requires Obsidian 1.13.0 or later.
 
 Indexing removes old/dead references automatically. If enabled, indexing runs automatically on save, and the index is cleaned up on deletion and rename.
 
+The index file is shown in reading view by default: the plugin switches it to reading view when it is opened or updated. This can be turned off in the plugin settings.
+
 ## Reference formats
 
 References are indexed when they match one of these supported forms. `Book` can be a book's full name, an abbreviation, or a dotted abbreviation (`Genesis`, `Gen`, `Gen.`), and case is ignored. The chapter/verse delimiter defaults to `:` and can be changed in settings.
@@ -43,6 +45,7 @@ References separated in any other way - a bare space, or a comma placed before a
 | Setting | Default | Description |
 | --- | --- | --- |
 | Index file path | `Index.md` | Where the index is written; excluded from automatic indexing |
+| Show index in reading view | on | Open the index file in reading view when it is opened or updated |
 | Chapter and verse delimiter | `:` | Character separating chapters and verses (`:`, `#`, `.`); changing it offers to reset/reindex |
 | Enable automatic indexing | on | Update the index when files are saved, renamed, moved, or deleted |
 | Automatic indexing delay | 3 seconds | Wait after editing a file before indexing it |
