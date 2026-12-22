@@ -38,7 +38,8 @@ should be clean (zero errors, zero warnings).
 
 ```
 src/
-  main.ts       # Plugin lifecycle, queues, settings UI — the ONLY module importing "obsidian"
+  main.ts       # Plugin lifecycle, queues, commands — imports "obsidian"
+  settings.ts   # Settings tab, reset modal, settings types/defaults — imports "obsidian"
   books.ts      # Bible book name/abbreviation table + canon order + canon maxima (pure)
   scraper.ts    # Reference matching + parsing (pure)
   index.ts      # ScriptureIndexMap operations: addRef / removeReferences / sanitizeIndexMap (pure)
@@ -118,8 +119,9 @@ tests/
 
 ## Coding conventions (template standards)
 
-- **Keep `main.ts` minimal**: plugin lifecycle, commands, settings tab, debounce
-  queues. Feature logic lives in the pure modules.
+- **Keep `main.ts` minimal**: plugin lifecycle, commands, debounce queues.
+  Feature logic lives in the pure modules; settings UI (tab, modal, types,
+  defaults) lives in `settings.ts`.
 - **Use clear module boundaries**: each file has a single responsibility.
 - Bundle everything into `main.js` (no unbundled runtime deps). Keep the plugin
   small; avoid large dependencies; prefer browser-compatible packages.
@@ -138,7 +140,7 @@ tests/
 ## Settings & persistence
 
 - Persist settings with `this.loadData()` / `this.saveData()`; provide sensible
-  defaults (`DEFAULT_SETTINGS` in `src/main.ts`).
+  defaults (`DEFAULT_SETTINGS` in `src/settings.ts`).
 - **The persisted key `chapVerseDelimter` is a historical typo on purpose.**
   Renaming it would break every user's saved settings. Keep the typo; only new
   keys need correct spelling.
