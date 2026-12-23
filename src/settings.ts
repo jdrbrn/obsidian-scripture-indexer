@@ -135,87 +135,95 @@ export class ScriptureIndexerSettingTab extends PluginSettingTab {
 				control: { type: "toggle", key: "enableAutoIndex" },
 			},
 			{
-				name: "Automatic indexing delay",
-				desc: "How long to wait after editing a file before indexing (only used when automatic indexing is enabled)",
-				control: {
-					type: "dropdown",
-					key: "autoIndexDelay",
-					// Grey the dropdown out while automatic indexing is off. The
-					// framework re-evaluates this predicate after every control
-					// change (setControlValue -> refreshDomState -> re-render), so
-					// toggling "Enable automatic indexing" updates the state with
-					// no handler changes.
-					disabled: () => !this.plugin.settings.enableAutoIndex,
-					options: {
-						"0": "0 Seconds",
-						"1000": "1 Second",
-						"2000": "2 Seconds",
-						"3000": "3 Seconds",
-						"4000": "4 Seconds",
-						"5000": "5 Seconds",
-					},
-				},
-			},
-			{
-				type: "list",
-				heading: "Paths to exclude from indexing",
-				// The exclusion list belongs to automatic indexing: hide the
-				// whole section while the feature is off. The framework
-				// re-evaluates `visible` predicates after every control change
-				// (the toggle's onChange calls refreshDomState), so flipping
-				// "Enable automatic indexing" hides/shows the section with no
-				// handler changes.
+				type: "page",
+				name: "Automatic indexing settings",
+				desc: "Delay and excluded paths for automatic indexing",
+				// The entry is the only way into the sub-page, and it only
+				// appears while automatic indexing is on - so nothing inside
+				// needs gating of its own. The framework re-evaluates
+				// `visible` after every control change (the toggle's onChange
+				// calls refreshDomState), so flipping the toggle shows/hides
+				// the entry in place with no handler changes.
 				visible: () => this.plugin.settings.enableAutoIndex,
-				emptyState: "No excluded paths.",
-				addItem: {
-					name: "Add item",
-					action: () => {
-						this.plugin.settings.exclusionList.push("");
-						void this.plugin.saveSettings();
-						this.update();
+				items: [
+					{
+						name: "Automatic indexing delay",
+						desc: "How long to wait after editing a file before indexing",
+						control: {
+							type: "dropdown",
+							key: "autoIndexDelay",
+							options: {
+								"0": "0 Seconds",
+								"1000": "1 Second",
+								"2000": "2 Seconds",
+								"3000": "3 Seconds",
+								"4000": "4 Seconds",
+								"5000": "5 Seconds",
+							},
+						},
 					},
-				},
-				onDelete: (index) => {
-					// Splice by index rather than by value so duplicate entries
-					// don't cause the wrong row to be removed
-					this.plugin.settings.exclusionList.splice(index, 1);
-					void this.plugin.saveSettings();
-					this.update();
-				},
-				items: this.plugin.settings.exclusionList.map((_, index): SettingGroupItem => ({
-					name: "Excluded path",
-					searchable: false,
-					// Custom row for the same reason as the index file path, plus
-					// one more: excluded paths can be files or folders, which no
-					// built-in control covers on its own
-					render: (setting) => {
-						setting
-							.addText((text) =>
-								text
-									.setValue(this.plugin.settings.exclusionList[index] ?? "")
-									.onChange((value) => {
-										this.plugin.settings.exclusionList[index] = value;
-										void this.plugin.saveSettings();
-									})
-							)
-							.addButton((button) =>
-								button
-									.setButtonText("Browse")
-									.onClick(() => {
-										new PathSuggestModal(
-											this.app,
-											{ allowFolders: true },
-											(path) => {
-												this.plugin.settings.exclusionList[index] = path;
+					{
+						type: "list",
+						heading: "Paths to exclude from indexing",
+						// The exclusion list belongs to automatic indexing; the
+						// entry's `visible` predicate already gates access to it
+						// (the sub-page is unreachable while the feature is
+						// off), so the list needs no predicate of its own. Page
+						// items accept lists - unlike group/list items, which
+						// only take rows and pages - so the list keeps its
+						// native add/delete/empty-state affordances.
+						emptyState: "No excluded paths.",
+						addItem: {
+							name: "Add item",
+							action: () => {
+								this.plugin.settings.exclusionList.push("");
+								void this.plugin.saveSettings();
+								this.update();
+							},
+						},
+						onDelete: (index) => {
+							// Splice by index rather than by value so duplicate entries
+							// don't cause the wrong row to be removed
+							this.plugin.settings.exclusionList.splice(index, 1);
+							void this.plugin.saveSettings();
+							this.update();
+						},
+						items: this.plugin.settings.exclusionList.map((_, index): SettingGroupItem => ({
+							name: "Excluded path",
+							searchable: false,
+							// Custom row for the same reason as the index file path, plus
+							// one more: excluded paths can be files or folders, which no
+							// built-in control covers on its own
+							render: (setting) => {
+								setting
+									.addText((text) =>
+										text
+											.setValue(this.plugin.settings.exclusionList[index] ?? "")
+											.onChange((value) => {
+												this.plugin.settings.exclusionList[index] = value;
 												void this.plugin.saveSettings();
-												// Re-render so the text input shows the picked path
-												this.update();
-											}
-										).open();
-									})
-							);
+											})
+									)
+									.addButton((button) =>
+										button
+											.setButtonText("Browse")
+											.onClick(() => {
+												new PathSuggestModal(
+													this.app,
+													{ allowFolders: true },
+													(path) => {
+														this.plugin.settings.exclusionList[index] = path;
+														void this.plugin.saveSettings();
+														// Re-render so the text input shows the picked path
+														this.update();
+													}
+												).open();
+											})
+									);
+							},
+						})),
 					},
-				})),
+				],
 			},
 		];
 	}

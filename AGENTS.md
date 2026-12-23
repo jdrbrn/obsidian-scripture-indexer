@@ -161,9 +161,16 @@ tests/
 - Predicates keyed to `enableAutoIndex` need no explicit `update()`: each
   control's onChange runs `setControlValue` then `refreshDomState`, which
   re-evaluates every `visible` and `disabled` predicate in place. The
-  auto-index delay dropdown carries a `disabled` predicate (greyed out while
-  the feature is off), and the exclusion-list section carries a `visible`
-  predicate (hidden while the feature is off).
+  automatic-indexing settings live on a declarative sub-page (`type:
+  "page"`, entry "Automatic indexing settings") whose entry carries a
+  `visible` predicate, so the link hides while the feature is off. Nothing
+  inside the sub-page needs gating — the entry is the only way in — so the
+  delay dropdown has no `disabled` predicate and the list no `visible` one.
+  Page `items` accept lists (unlike group/list `items`, which only take rows
+  and pages), so the exclusion list keeps its native `+`, delete, and
+  empty-state affordances. `this.update()` from inside the sub-page cascades
+  (tab update → refreshCurrentPage → page display), so the list's add and
+  delete re-render correctly.
 - The exclusion list belongs to automatic indexing: `IndexFile` honors it only
   while `enableAutoIndex` is on, so with the feature off the on-demand commands
   ("Index all files" / "Index this file") index everything, excluded paths

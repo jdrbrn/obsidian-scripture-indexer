@@ -58,6 +58,8 @@ References separated in any other way - a bare space, or a comma placed before a
 | Automatic indexing delay | 3 seconds | Wait after editing a file before indexing it; only used when automatic indexing is enabled |
 | Paths to exclude from indexing | (empty) | Files and/or folders excluded from indexing when automatic indexing is enabled; type a path, or use Browse to pick one |
 
+The delay and the excluded paths live on the **Automatic indexing settings** sub-page; its entry appears only while automatic indexing is enabled.
+
 ## AI Assistance
 
 Parts of this codebase were written with the help of AI tools. AI is used as a development aid - for drafting, refactoring, research, and debugging - alongside hand-written code and human review.
