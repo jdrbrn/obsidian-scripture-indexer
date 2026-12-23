@@ -1,5 +1,7 @@
 import { App, Modal, normalizePath, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingGroupItem } from "obsidian";
 
+import { PathSuggestModal } from "./path-picker";
+
 import type { ScriptureIndexMap } from "./index";
 import type ScriptureIndexer from "./main";
 
@@ -57,10 +59,6 @@ class ResetIndexModal extends Modal {
 	}
 }
 
-// Control-key prefix for exclusion-list rows; the suffix is the row's index
-// in settings.exclusionList
-const EXCLUSION_KEY_PREFIX = "exclusion-";
-
 export class ScriptureIndexerSettingTab extends PluginSettingTab {
 	plugin: ScriptureIndexer;
 
@@ -73,8 +71,44 @@ export class ScriptureIndexerSettingTab extends PluginSettingTab {
 		return [
 			{
 				name: "Index file path",
-				desc: "Where the index file will be located.",
-				control: { type: "text", key: "indexFilePath" },
+				desc: "Where the index file will be located. Type a path, or use Browse to pick an existing file.",
+				// Custom row instead of a control: the built-in file control is a
+				// combobox that only persists on suggestion select, and the index
+				// file may not exist yet (it is created on the first write). The
+				// render row keeps free-text entry and adds a picker on top.
+				render: (setting) => {
+					setting
+						.addText((text) =>
+							text
+								.setValue(this.plugin.settings.indexFilePath)
+								.onChange((value) => {
+									const path = normalizePath(value.trim());
+									// Ignore empty input: an empty index path would
+									// break WriteIndex
+									if (!path) {
+										return;
+									}
+									this.plugin.settings.indexFilePath = path;
+									void this.plugin.saveSettings();
+								})
+						)
+						.addButton((button) =>
+							button
+								.setButtonText("Browse")
+								.onClick(() => {
+									new PathSuggestModal(
+										this.app,
+										{ allowFolders: false, fileFilter: (file) => file.extension === "md" },
+										(path) => {
+											this.plugin.settings.indexFilePath = path;
+											void this.plugin.saveSettings();
+											// Re-render so the text input shows the picked path
+											this.update();
+										}
+									).open();
+								})
+						);
+				},
 			},
 			{
 				name: "Show full file path in index",
@@ -144,17 +178,42 @@ export class ScriptureIndexerSettingTab extends PluginSettingTab {
 				items: this.plugin.settings.exclusionList.map((_, index): SettingGroupItem => ({
 					name: "Excluded path",
 					searchable: false,
-					control: { type: "text", key: `${EXCLUSION_KEY_PREFIX}${index}` },
+					// Custom row for the same reason as the index file path, plus
+					// one more: excluded paths can be files or folders, which no
+					// built-in control covers on its own
+					render: (setting) => {
+						setting
+							.addText((text) =>
+								text
+									.setValue(this.plugin.settings.exclusionList[index] ?? "")
+									.onChange((value) => {
+										this.plugin.settings.exclusionList[index] = value;
+										void this.plugin.saveSettings();
+									})
+							)
+							.addButton((button) =>
+								button
+									.setButtonText("Browse")
+									.onClick(() => {
+										new PathSuggestModal(
+											this.app,
+											{ allowFolders: true },
+											(path) => {
+												this.plugin.settings.exclusionList[index] = path;
+												void this.plugin.saveSettings();
+												// Re-render so the text input shows the picked path
+												this.update();
+											}
+										).open();
+									})
+							);
+					},
 				})),
 			},
 		];
 	}
 
 	getControlValue(key: string): unknown {
-		if (key.startsWith(EXCLUSION_KEY_PREFIX)) {
-			const index = Number(key.slice(EXCLUSION_KEY_PREFIX.length));
-			return this.plugin.settings.exclusionList[index] ?? "";
-		}
 		if (key === "autoIndexDelay") {
 			// Dropdown option keys are strings; the setting stores milliseconds as a number
 			return String(this.plugin.settings.autoIndexDelay);
@@ -163,16 +222,9 @@ export class ScriptureIndexerSettingTab extends PluginSettingTab {
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
-		if (key.startsWith(EXCLUSION_KEY_PREFIX)) {
-			const index = Number(key.slice(EXCLUSION_KEY_PREFIX.length));
-			this.plugin.settings.exclusionList[index] = String(value);
-			await this.plugin.saveSettings();
-			return;
-		}
 		switch (key) {
-			case "indexFilePath":
-				this.plugin.settings.indexFilePath = normalizePath(String(value));
-				break;
+			// The index file path has no control key: its render row writes the
+			// setting directly (normalize + empty-guard + save)
 			case "chapVerseDelimter":
 				this.plugin.settings.chapVerseDelimter = String(value);
 				await this.plugin.saveSettings();

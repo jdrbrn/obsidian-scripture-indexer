@@ -40,6 +40,7 @@ should be clean (zero errors, zero warnings).
 src/
   main.ts       # Plugin lifecycle, queues, commands — imports "obsidian"
   settings.ts   # Settings tab, reset modal, settings types/defaults — imports "obsidian"
+  path-picker.ts # Browse-button path picker modal for settings — imports "obsidian"
   books.ts      # Bible book name/abbreviation table + canon order + canon maxima (pure)
   scraper.ts    # Reference matching + parsing (pure)
   index.ts      # ScriptureIndexMap operations: addRef / removeReferences / sanitizeIndexMap (pure)
@@ -145,14 +146,18 @@ tests/
   Renaming it would break every user's saved settings. Keep the typo; only new
   keys need correct spelling.
 - The settings tab uses the declarative settings API (`getSettingDefinitions()`
-  plus `getControlValue`/`setControlValue` overrides); `minAppVersion` is
-  1.13.0. Do not re-add an imperative `display()` — Obsidian 1.13+ bypasses it
-  when `getSettingDefinitions()` returns definitions, and the
+  plus `getControlValue`/`setControlValue` overrides and custom `render` rows);
+  `minAppVersion` is 1.13.0. Do not re-add an imperative `display()` — Obsidian
+  1.13+ bypasses it when `getSettingDefinitions()` returns definitions, and the
   `obsidianmd/settings-tab/no-deprecated-display` lint rule flags a leftover.
 - Control keys bind to top-level `settings` properties by default; keys that
   need conversion (e.g. `autoIndexDelay` string↔number) or side effects (the
   delimiter-change modal) go through the `getControlValue`/`setControlValue`
-  overrides. Exclusion-list rows use the `exclusion-<index>` key prefix.
+  overrides. Path fields (index file path, exclusion-list rows) are custom
+  `render` rows — a free-text input plus a Browse button opening
+  `PathSuggestModal` (`src/path-picker.ts`) — because the built-in file/folder
+  controls are comboboxes that only persist on suggestion select and cannot
+  represent a not-yet-existing index file or a folder exclusion.
 - The auto-index delay dropdown carries a `disabled` predicate keyed to
   `enableAutoIndex`. The framework re-evaluates `disabled` predicates after
   every control change, so no explicit `update()` call is needed when the

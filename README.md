@@ -50,13 +50,13 @@ References separated in any other way - a bare space, or a comma placed before a
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| Index file path | `Index.md` | Where the index is written; excluded from automatic indexing |
+| Index file path | `Index.md` | Where the index is written; excluded from indexing. Type a path, or use Browse to pick an existing file |
 | Show full file path in index | off | Show each reference's full path (minus `.md`) as the link text in the index instead of just the file name |
 | Show index in reading view | on | Open the index file in reading view when it is opened or updated |
 | Chapter and verse delimiter | `:` | Character separating chapters and verses (`:`, `#`, `.`); changing it offers to reset/reindex |
 | Enable automatic indexing | on | Update the index when files are saved, renamed, moved, or deleted |
 | Automatic indexing delay | 3 seconds | Wait after editing a file before indexing it; only used when automatic indexing is enabled |
-| Paths to exclude from indexing | (empty) | Files and/or folders excluded from automatic indexing |
+| Paths to exclude from indexing | (empty) | Files and/or folders excluded from indexing; type a path, or use Browse to pick one |
 
 ## AI Assistance
 
