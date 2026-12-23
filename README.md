@@ -55,7 +55,7 @@ References separated in any other way - a bare space, or a comma placed before a
 | Show index in reading view | on | Open the index file in reading view when it is opened or updated |
 | Chapter and verse delimiter | `:` | Character separating chapters and verses (`:`, `#`, `.`); changing it offers to reset/reindex |
 | Enable automatic indexing | on | Update the index when files are saved, renamed, moved, or deleted |
-| Automatic indexing delay | 3 seconds | Wait after editing a file before indexing it |
+| Automatic indexing delay | 3 seconds | Wait after editing a file before indexing it; only used when automatic indexing is enabled |
 | Paths to exclude from indexing | (empty) | Files and/or folders excluded from automatic indexing |
 
 ## AI Assistance

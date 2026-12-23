@@ -153,6 +153,10 @@ tests/
   need conversion (e.g. `autoIndexDelay` string↔number) or side effects (the
   delimiter-change modal) go through the `getControlValue`/`setControlValue`
   overrides. Exclusion-list rows use the `exclusion-<index>` key prefix.
+- The auto-index delay dropdown carries a `disabled` predicate keyed to
+  `enableAutoIndex`. The framework re-evaluates `disabled` predicates after
+  every control change, so no explicit `update()` call is needed when the
+  toggle flips.
 
 ## Manifest rules (`manifest.json`)
 

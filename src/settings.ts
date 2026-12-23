@@ -102,10 +102,16 @@ export class ScriptureIndexerSettingTab extends PluginSettingTab {
 			},
 			{
 				name: "Automatic indexing delay",
-				desc: "How long to wait after editing a file before indexing",
+				desc: "How long to wait after editing a file before indexing (only used when automatic indexing is enabled)",
 				control: {
 					type: "dropdown",
 					key: "autoIndexDelay",
+					// Grey the dropdown out while automatic indexing is off. The
+					// framework re-evaluates this predicate after every control
+					// change (setControlValue -> refreshDomState -> re-render), so
+					// toggling "Enable automatic indexing" updates the state with
+					// no handler changes.
+					disabled: () => !this.plugin.settings.enableAutoIndex,
 					options: {
 						"0": "0 Seconds",
 						"1000": "1 Second",
