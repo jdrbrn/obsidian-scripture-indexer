@@ -158,10 +158,16 @@ tests/
   `PathSuggestModal` (`src/path-picker.ts`) — because the built-in file/folder
   controls are comboboxes that only persist on suggestion select and cannot
   represent a not-yet-existing index file or a folder exclusion.
-- The auto-index delay dropdown carries a `disabled` predicate keyed to
-  `enableAutoIndex`. The framework re-evaluates `disabled` predicates after
-  every control change, so no explicit `update()` call is needed when the
-  toggle flips.
+- Predicates keyed to `enableAutoIndex` need no explicit `update()`: each
+  control's onChange runs `setControlValue` then `refreshDomState`, which
+  re-evaluates every `visible` and `disabled` predicate in place. The
+  auto-index delay dropdown carries a `disabled` predicate (greyed out while
+  the feature is off), and the exclusion-list section carries a `visible`
+  predicate (hidden while the feature is off).
+- The exclusion list belongs to automatic indexing: `IndexFile` honors it only
+  while `enableAutoIndex` is on, so with the feature off the on-demand commands
+  ("Index all files" / "Index this file") index everything, excluded paths
+  included.
 
 ## Manifest rules (`manifest.json`)
 

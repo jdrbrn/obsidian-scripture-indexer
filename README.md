@@ -56,7 +56,7 @@ References separated in any other way - a bare space, or a comma placed before a
 | Chapter and verse delimiter | `:` | Character separating chapters and verses (`:`, `#`, `.`); changing it offers to reset/reindex |
 | Enable automatic indexing | on | Update the index when files are saved, renamed, moved, or deleted |
 | Automatic indexing delay | 3 seconds | Wait after editing a file before indexing it; only used when automatic indexing is enabled |
-| Paths to exclude from indexing | (empty) | Files and/or folders excluded from indexing; type a path, or use Browse to pick one |
+| Paths to exclude from indexing | (empty) | Files and/or folders excluded from indexing when automatic indexing is enabled; type a path, or use Browse to pick one |
 
 ## AI Assistance
 

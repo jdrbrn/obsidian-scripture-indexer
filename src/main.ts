@@ -192,16 +192,22 @@ export default class ScriptureIndexer extends Plugin {
 		// Don't index the index
 		if (filePath === this.settings.indexFilePath) { return; }
 
-		// Check if file/directory is in the exclusion list
-		// Get path components
-		let splitPath = filePath.split("/");
-		// Do a top down check if excluded
-		for (let i = 0; i < splitPath.length; i++) {
-			// Rejoin the path through the current segment
-			// Use i+1 since slice is exclusive of the end index, not inclusive
-			let testPath = splitPath.slice(0, i + 1).join("/");
-			// If path is excluded return without indexing
-			if (this.settings.exclusionList.includes(testPath)) { return; }
+		// The exclusion list belongs to automatic indexing: it is only honored
+		// while automatic indexing is enabled. With the feature off, the
+		// on-demand commands ("Index all files" / "Index this file") index
+		// everything, excluded paths included.
+		if (this.settings.enableAutoIndex) {
+			// Check if file/directory is in the exclusion list
+			// Get path components
+			let splitPath = filePath.split("/");
+			// Do a top down check if excluded
+			for (let i = 0; i < splitPath.length; i++) {
+				// Rejoin the path through the current segment
+				// Use i+1 since slice is exclusive of the end index, not inclusive
+				let testPath = splitPath.slice(0, i + 1).join("/");
+				// If path is excluded return without indexing
+				if (this.settings.exclusionList.includes(testPath)) { return; }
+			}
 		}
 
 		let file = this.app.vault.getFileByPath(filePath);

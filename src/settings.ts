@@ -159,6 +159,13 @@ export class ScriptureIndexerSettingTab extends PluginSettingTab {
 			{
 				type: "list",
 				heading: "Paths to exclude from indexing",
+				// The exclusion list belongs to automatic indexing: hide the
+				// whole section while the feature is off. The framework
+				// re-evaluates `visible` predicates after every control change
+				// (the toggle's onChange calls refreshDomState), so flipping
+				// "Enable automatic indexing" hides/shows the section with no
+				// handler changes.
+				visible: () => this.plugin.settings.enableAutoIndex,
 				emptyState: "No excluded paths.",
 				addItem: {
 					name: "Add item",
