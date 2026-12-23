@@ -168,7 +168,10 @@ tests/
   delay dropdown has no `disabled` predicate and the list no `visible` one.
   Page `items` accept lists (unlike group/list `items`, which only take rows
   and pages), so the exclusion list keeps its native `+`, delete, and
-  empty-state affordances. `this.update()` from inside the sub-page cascades
+  empty-state affordances. Every exclusion row carries a unique `id`: the
+  framework keys list items by `id ?? name`, and siblings sharing a name
+  would collide — it logs a duplicate-key error and its keyed diff mis-pairs
+  rows. `this.update()` from inside the sub-page cascades
   (tab update → refreshCurrentPage → page display), so the list's add and
   delete re-render correctly.
 - The exclusion list belongs to automatic indexing: `IndexFile` honors it only

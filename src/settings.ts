@@ -190,6 +190,13 @@ export class ScriptureIndexerSettingTab extends PluginSettingTab {
 						},
 						items: this.plugin.settings.exclusionList.map((_, index): SettingGroupItem => ({
 							name: "Excluded path",
+							// Siblings share a name, so each row needs a unique id:
+							// the framework keys list items by id (falling back to
+							// the name) and logs a duplicate-key error on collisions,
+							// and its keyed diff mis-pairs rows when keys repeat.
+							// The index is the only per-row discriminator available
+							// (paths can repeat or be empty).
+							id: "excluded-path-" + index,
 							searchable: false,
 							// Custom row for the same reason as the index file path, plus
 							// one more: excluded paths can be files or folders, which no
